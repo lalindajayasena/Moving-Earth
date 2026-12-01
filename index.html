@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moving Earth</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0b1320;color:#e8eef6;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45}
+  header{padding:12px 14px 4px}
+  h1{margin:0;font-size:20px;letter-spacing:.5px}
+  #age{font-size:26px;font-weight:700;color:#ffd166;margin-top:2px}
+  #period{font-size:15px;color:#9fc98c}
+  #mapwrap{position:relative;margin:8px 8px 0;border-radius:10px;overflow:hidden;background:#12304f}
+  canvas{display:block;width:100%;height:auto}
+  #status{position:absolute;left:8px;bottom:6px;font-size:12px;color:#cfe3f5;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:8px}
+  #status:empty{display:none}
+  #controls{display:flex;align-items:center;gap:10px;padding:10px 12px 2px}
+  #play{width:46px;height:46px;border-radius:50%;border:0;background:#ffd166;color:#111;font-size:20px;flex:none}
+  #slider{flex:1;height:40px;accent-color:#ffd166}
+  #chips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 12px 8px;align-items:center}
+  #chips span{font-size:12px;color:#9fb3c8}
+  .chip{border:1px solid #c0392b;background:#2a1216;color:#ffb3a8;border-radius:14px;padding:6px 10px;font-size:12px}
+  #home{margin:0 12px 8px;padding:8px 10px;border-radius:8px;background:#1b2a41;font-size:13px;color:#cfe3f5}
+  #alert{display:none;margin:0 12px 8px;padding:10px;border-radius:8px;background:#5c1a1a;border:1px solid #e74c3c;font-size:14px}
+  .card{margin:0 12px 10px;padding:12px;border-radius:10px;background:#142238}
+  .card h2{margin:0 0 6px;font-size:15px;color:#ffd166}
+  .card ul{margin:0;padding-left:18px}
+  .card li{margin:2px 0;font-size:14px}
+  .card p{margin:0;font-size:14px}
+  .ext{border-left:4px solid #e74c3c;padding-left:10px;margin:8px 0}
+  .ext b{color:#ff9d8f}
+  footer{padding:6px 14px 30px;font-size:11px;color:#7f93a8}
+</style>
+</head>
+<body>
+<header>
+  <h1>🌍 Moving Earth</h1>
+  <div id="age">Today</div>
+  <div id="period"></div>
+</header>
+
+<div id="mapwrap">
+  <canvas id="map"></canvas>
+  <div id="status"></div>
+</div>
+
+<div id="controls">
+  <button id="play" aria-label="Play">▶</button>
+  <input id="slider" type="range" min="0" max="540" step="1" value="0">
+</div>
+
+<div id="chips">
+  <span>Jump to a mass extinction:</span>
+</div>
+
+<div id="home"></div>
+<div id="alert"></div>
+<div id="info"></div>
+
+<footer>
+  Map: plate model of Merdith et al. (2021), computed live by the GPlates Web Service (EarthByte / AuScope). Land shapes are today's coastlines moved back in time; ancient seas flooded much more land than shown. Needs internet. Ages are approximate (International Commission on Stratigraphy).
+</footer>
+
+<script>
+"use strict";
+
+var BASE = "https://gws.gplates.org";
+var MODEL = "MERDITH2021";
+var HOME = { lon: 80.7, lat: 7.9 }; // Sri Lanka today
+
+var PERIODS = [
+ { n:"Quaternary", start:2.58, end:0, earth:"Ice-age cycles. The continents are in their modern places, but sea level rises and falls with the ice.",
+   animals:["Woolly mammoth","Sabre-toothed cat (Smilodon)","Giant ground sloths","Neanderthals and then Homo sapiens (about 300,000 years ago)"],
+   plants:["Grasslands and cold steppe","Temperate forests that advance and retreat with the ice"] },
+ { n:"Neogene", start:23.03, end:2.58, earth:"India has collided with Asia and the Himalaya are rising. The Atlantic keeps widening and the world slowly cools.",
+   animals:["Megalodon (giant shark)","Mastodons and early elephants","Many apes; early human relatives (Sahelanthropus, Australopithecus)","Grazing horses and antelopes"],
+   plants:["Grasslands spread widely (C4 grasses)","Savanna replaces forest in many regions"] },
+ { n:"Paleogene", start:66, end:23.03, earth:"India is racing north toward Asia. The Atlantic opens and Australia separates from Antarctica. Early Eocene is a hothouse world.",
+   animals:["Early whales (Basilosaurus)","Early horses (Eohippus)","Titanoboa, giant snake","Gastornis, giant flightless bird","First primates"],
+   plants:["Palm trees and rainforest reach very high latitudes","Flowering plants dominate; grasses appear late"] },
+ { n:"Cretaceous", start:145, end:66, earth:"Pangaea is breaking apart. The Atlantic widens, India drifts away from Madagascar, sea level is very high and the climate is warm.",
+   animals:["Tyrannosaurus, Triceratops, Velociraptor","Mosasaurs in the seas","Early birds and early snakes","Bees and many new insects","Early placental and marsupial mammals"],
+   plants:["First flowering plants (angiosperms), about 130 million years ago","Conifers, ferns and cycads still common"] },
+ { n:"Jurassic", start:201.4, end:145, earth:"Pangaea splits into northern Laurasia and southern Gondwana. New oceans open.",
+   animals:["Giant sauropods (Brachiosaurus, Diplodocus)","Stegosaurus and Allosaurus","Archaeopteryx, an early bird","Plesiosaurs and ichthyosaurs","Early mammals, small and mostly nocturnal"],
+   plants:["Conifer forests","Cycads, ginkgoes and tree ferns","Bennettitales"] },
+ { n:"Triassic", start:251.9, end:201.4, earth:"One supercontinent, Pangaea. The interior is very dry and hot. The first dinosaurs appear around 230 million years ago.",
+   animals:["First dinosaurs (Eoraptor)","First pterosaurs and early turtles","Ichthyosaurs in the seas","Lystrosaurus and cynodonts, survivors of the Permian crisis","First true mammals near the end"],
+   plants:["Conifers, cycads, ginkgoes","Seed ferns (Dicroidium) in the south"] },
+ { n:"Permian", start:298.9, end:251.9, earth:"Pangaea is fully assembled. Huge deserts inside the continent. Ice sheets in the far south early in the period.",
+   animals:["Dimetrodon (a synapsid, closer to us than to dinosaurs)","Gorgonopsids, mammal-line predators","Mesosaurus","Giant amphibians","Trilobites last appear at the end"],
+   plants:["Glossopteris forests across Gondwana","Conifers spread; coal swamps shrink"] },
+ { n:"Carboniferous", start:358.9, end:298.9, earth:"Continents collide to form Pangaea. Vast tropical coal swamps. Oxygen is higher than today.",
+   animals:["Giant dragonfly Meganeura","Arthropleura, a giant millipede","First amniotes (Hylonomus)","Large amphibians","Early sharks and many ray-finned fishes"],
+   plants:["Tree-sized club mosses (Lepidodendron)","Giant horsetails and tree ferns","First seed plants. These forests became our coal."] },
+ { n:"Devonian", start:419.2, end:358.9, earth:"Laurussia and Gondwana drift toward each other. The first real forests grow. Warm shallow seas, big reefs.",
+   animals:["Age of Fishes: Dunkleosteus, a giant armoured fish","Tiktaalik and Ichthyostega, fish and early four-legged animals","Ammonoids","First insects, first land animals in numbers"],
+   plants:["Archaeopteris, the first true trees","Early seed plants appear late","Roots change soils and the air"] },
+ { n:"Silurian", start:443.8, end:419.2, earth:"Warm, shallow seas after the ice age. Land is still mostly bare.",
+   animals:["Eurypterids (sea scorpions)","First jawed fishes (placoderms, spiny sharks)","Jawless fishes","Corals and reefs rebuild","First land arthropods"],
+   plants:["Cooksonia, one of the first vascular land plants","Mosses and liverworts at the water's edge"] },
+ { n:"Ordovician", start:485.4, end:443.8, earth:"Gondwana sits near the South Pole. Seas are rich in life. A glaciation ends the period.",
+   animals:["Giant orthocone nautiloids","Graptolites and brachiopods","Trilobites","First jawless fishes spread","First reef corals"],
+   plants:["First land plants, simple liverwort-like forms (spores about 470 million years ago)","Green algae in the seas"] },
+ { n:"Cambrian", start:538.8, end:485.4, earth:"Gondwana is large and in the south. Sea level is high. Animals with hard parts appear in the 'Cambrian explosion'.",
+   animals:["Trilobites","Anomalocaris, a top predator","Opabinia and Hallucigenia","Early chordates (Pikaia, Haikouichthys)","Archaeocyathid reefs"],
+   plants:["No land plants yet. The land is bare rock and microbial crust.","Algae and microbial mats in the seas"] }
+];
+
+var EXT = [
+ { age:445, period:"Ordovician", name:"End-Ordovician extinction", loss:"about 85% of species",
+   cause:"Ice age and falling sea level, then warming and low oxygen in the oceans. Mostly marine life was hit (trilobites, brachiopods, graptolites)." },
+ { age:372, period:"Devonian", name:"Late Devonian extinction", loss:"about 75% of species",
+   cause:"Low oxygen in the seas, climate change and the spread of forests changing the chemistry of water. Reef builders and many armoured fishes were lost." },
+ { age:252, period:"Permian", name:"End-Permian extinction ('The Great Dying')", loss:"about 81% of marine species (some estimates higher)",
+   cause:"Huge volcanic eruptions (Siberian Traps), extreme heat, acid oceans and no oxygen. The worst extinction known. Trilobites ended." },
+ { age:201, period:"Triassic", name:"End-Triassic extinction", loss:"about 76% of species",
+   cause:"Volcanism as Pangaea began to split (CAMP). It cleared the way for dinosaurs to dominate." },
+ { age:66, period:"Cretaceous", name:"End-Cretaceous extinction", loss:"about 76% of species",
+   cause:"A large asteroid hit Chicxulub, Mexico, plus huge eruptions in India (Deccan). Non-bird dinosaurs, mosasaurs and ammonites vanished; mammals and birds survived." }
+];
+
+var cv = document.getElementById("map");
+var slider = document.getElementById("slider");
+var cache = {};
+var token = 0, timer = null, playing = false;
+var last = { coast:null, pt:null };
+
+function sizeCanvas(){
+  var w = cv.parentElement.clientWidth;
+  var dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(w * dpr);
+  cv.height = Math.round(w * dpr / 2);
+}
+
+function ring(ctx, r, W, H){
+  var prev = null;
+  for (var i = 0; i < r.length; i++){
+    var p = r[i];
+    var x = (p[0] + 180) / 360 * W;
+    var y = (90 - p[1]) / 180 * H;
+    if (i === 0 || Math.abs(p[0] - prev) > 180) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    prev = p[0];
+  }
+}
+
+function draw(coast, pt){
+  var ctx = cv.getContext("2d");
+  var W = cv.width, H = cv.height, dpr = window.devicePixelRatio || 1;
+  ctx.fillStyle = "#12304f";
+  ctx.fillRect(0, 0, W, H);
+  ctx.lineWidth = 1;
+  var lon, lat;
+  for (lon = -180; lon <= 180; lon += 30){
+    ctx.strokeStyle = "rgba(255,255,255,.10)";
+    ctx.beginPath(); var x = (lon + 180) / 360 * W; ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+  for (lat = -90; lat <= 90; lat += 30){
+    ctx.strokeStyle = lat === 0 ? "rgba(255,255,255,.28)" : "rgba(255,255,255,.10)";
+    ctx.beginPath(); var y = (90 - lat) / 180 * H; ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+  if (coast && coast.features){
+    ctx.fillStyle = "#6b9b5a";
+    ctx.strokeStyle = "#a9d49a";
+    ctx.lineWidth = 1 * dpr;
+    coast.features.forEach(function(f){
+      var g = f.geometry; if (!g) return;
+      var polys = g.type === "Polygon" ? [g.coordinates] : (g.type === "MultiPolygon" ? g.coordinates : []);
+      polys.forEach(function(poly){
+        ctx.beginPath();
+        poly.forEach(function(r){ ring(ctx, r, W, H); });
+        ctx.fill("evenodd");
+        ctx.stroke();
+      });
+    });
+  }
+  if (pt){
+    var px = (pt[0] + 180) / 360 * W, py = (90 - pt[1]) / 180 * H;
+    ctx.beginPath(); ctx.arc(px, py, 9 * dpr, 0, 6.2832);
+    ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 2 * dpr; ctx.stroke();
+    ctx.beginPath(); ctx.arc(px, py, 4 * dpr, 0, 6.2832);
+    ctx.fillStyle = "#ff4d4d"; ctx.fill();
+  }
+}
+
+function getJSON(url){
+  return fetch(url).then(function(r){
+    if (!r.ok) throw new Error("server " + r.status);
+    return r.json();
+  });
+}
+
+function loadCoast(t){
+  if (cache["c" + t]) return Promise.resolve(cache["c" + t]);
+  var u1 = BASE + "/reconstruct/coastlines/?time=" + t + "&model=" + MODEL;
+  var u2 = BASE + "/reconstruct/coastlines/?time=" + t;
+  return getJSON(u1).catch(function(){ return getJSON(u2); }).then(function(j){
+    cache["c" + t] = j; return j;
+  });
+}
+
+function firstPoint(j){
+  if (!j) return null;
+  if (j.coordinates) return Array.isArray(j.coordinates[0]) ? j.coordinates[0] : j.coordinates;
+  if (j.geometry) return firstPoint(j.geometry);
+  if (j.features && j.features[0]) return firstPoint(j.features[0]);
+  return null;
+}
+
+function loadPoint(t){
+  if (t === 0) return Promise.resolve([HOME.lon, HOME.lat]);
+  if (cache["p" + t]) return Promise.resolve(cache["p" + t]);
+  var u = BASE + "/reconstruct/reconstruct_points/?lons=" + HOME.lon + "&lats=" + HOME.lat + "&time=" + t + "&model=" + MODEL;
+  return getJSON(u).then(function(j){
+    var p = firstPoint(j); cache["p" + t] = p; return p;
+  });
+}
+
+function setStatus(s){ document.getElementById("status").textContent = s; }
+
+function li(arr){ return "<ul>" + arr.map(function(x){ return "<li>" + x + "</li>"; }).join("") + "</ul>"; }
+
+function periodFor(t){
+  for (var i = 0; i < PERIODS.length; i++){
+    if (t >= PERIODS[i].end && t < PERIODS[i].start) return PERIODS[i];
+  }
+  return PERIODS[PERIODS.length - 1];
+}
+
+function showInfo(t){
+  var p = periodFor(t);
+  document.getElementById("age").textContent = t === 0 ? "Today" : t + " million years ago";
+  document.getElementById("period").textContent = p.n + " period (" + p.start + " to " + p.end + " million years ago)";
+
+  var html = "";
+  html += '<div class="card"><h2>The Earth then</h2><p>' + p.earth + "</p></div>";
+  html += '<div class="card"><h2>🦖 Animals</h2>' + li(p.animals) + "</div>";
+  html += '<div class="card"><h2>🌿 Plants</h2>' + li(p.plants) + "</div>";
+
+  var here = EXT.filter(function(e){ return e.period === p.n; });
+  if (here.length){
+    html += '<div class="card"><h2>☄️ Mass extinction in this period</h2>';
+    here.forEach(function(e){
+      html += '<div class="ext"><b>' + e.name + "</b> (about " + e.age + " million years ago)<br>Lost: " + e.loss + ".<br>" + e.cause + "</div>";
+    });
+    html += "</div>";
+  }
+  document.getElementById("info").innerHTML = html;
+
+  var near = EXT.filter(function(e){ return Math.abs(e.age - t) <= 4; })[0];
+  var al = document.getElementById("alert");
+  if (near){
+    al.style.display = "block";
+    al.innerHTML = "⚠️ <b>" + near.name + "</b> is happening around now: " + near.loss + " lost.";
+  } else {
+    al.style.display = "none";
+  }
+}
+
+function showHome(pt, t){
+  var el = document.getElementById("home");
+  if (!pt){ el.textContent = ""; return; }
+  var lat = pt[1], lon = pt[0];
+  var ns = lat >= 0 ? "N" : "S";
+  var ew = lon >= 0 ? "E" : "W";
+  var lead = t === 0 ? "Sri Lanka today" : "The ground under today's Sri Lanka was then";
+  el.textContent = "🔴 " + lead + ": " + Math.abs(lat).toFixed(0) + "°" + ns + ", " + Math.abs(lon).toFixed(0) + "°" + ew;
+}
+
+function render(t){
+  var my = ++token;
+  setStatus("Loading ancient Earth…");
+  return Promise.all([loadCoast(t), loadPoint(t).catch(function(){ return null; })]).then(function(res){
+    if (my !== token) return;
+    last.coast = res[0]; last.pt = res[1];
+    draw(res[0], res[1]);
+    showHome(res[1], t);
+    setStatus("");
+  }).catch(function(e){
+    if (my !== token) return;
+    draw(null, null);
+    setStatus("Could not load the map (" + e.message + "). Check your internet.");
+  });
+}
+
+function onSlide(){
+  var t = +slider.value;
+  showInfo(t);
+  clearTimeout(timer);
+  timer = setTimeout(function(){ render(t); }, 250);
+}
+
+function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+
+function playLoop(){
+  if (!playing) return;
+  var t = +slider.value + 5;
+  if (t > 540) t = 0;
+  slider.value = t;
+  showInfo(t);
+  render(t).then(function(){ return sleep(300); }).then(playLoop);
+}
+
+document.getElementById("play").addEventListener("click", function(){
+  playing = !playing;
+  this.textContent = playing ? "❚❚" : "▶";
+  if (playing) playLoop();
+});
+
+slider.addEventListener("input", function(){
+  if (playing){ playing = false; document.getElementById("play").textContent = "▶"; }
+  onSlide();
+});
+
+EXT.forEach(function(e){
+  var b = document.createElement("button");
+  b.className = "chip";
+  b.textContent = e.age + " Ma";
+  b.addEventListener("click", function(){
+    playing = false; document.getElementById("play").textContent = "▶";
+    slider.value = e.age; onSlide();
+  });
+  document.getElementById("chips").appendChild(b);
+});
+
+window.addEventListener("resize", function(){
+  sizeCanvas(); draw(last.coast, last.pt);
+});
+
+sizeCanvas();
+showInfo(0);
+render(0);
+</script>
+</body>
+</html>
