@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Moving Earth</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b1320">
 <style>
   *{box-sizing:border-box}
   body{margin:0;background:#0b1320;color:#e8eef6;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45}
@@ -31,6 +33,10 @@
   .ext{border-left:4px solid #e74c3c;padding-left:10px;margin:8px 0}
   .ext b{color:#ff9d8f}
   footer{padding:6px 14px 30px;font-size:11px;color:#7f93a8}
+  #offrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 12px 8px}
+  #dl{border:0;border-radius:18px;background:#2e86de;color:#fff;font-size:14px;padding:10px 14px}
+  #dl:disabled{background:#456}
+  #dlstat{font-size:12px;color:#9fb3c8}
 </style>
 </head>
 <body>
@@ -52,6 +58,11 @@
 
 <div id="chips">
   <span>Jump to a mass extinction:</span>
+</div>
+
+<div id="offrow">
+  <button id="dl">⬇ Save maps for offline use</button>
+  <span id="dlstat"></span>
 </div>
 
 <div id="home"></div>
@@ -191,13 +202,115 @@ function getJSON(url){
   });
 }
 
-function loadCoast(t){
-  if (cache["c" + t]) return Promise.resolve(cache["c" + t]);
+/* ---------- offline storage (saved inside the phone's browser) ---------- */
+var STORE = "moving-earth-data-v1";
+var FAKE = "https://offline.local/";
+var hasCaches = ("caches" in window);
+var saved = {};      // ages (in Ma) whose map is saved on the phone
+var nearNote = null; // set when an older saved map is shown instead
+
+function saveData(key, obj){
+  if (!hasCaches) return Promise.resolve();
+  return caches.open(STORE).then(function(c){
+    return c.put(FAKE + key, new Response(JSON.stringify(obj)));
+  }).catch(function(){});
+}
+
+function readData(key){
+  if (!hasCaches) return Promise.resolve(null);
+  return caches.open(STORE).then(function(c){ return c.match(FAKE + key); })
+    .then(function(r){ return r ? r.json() : null; })
+    .catch(function(){ return null; });
+}
+
+function nearestSaved(t){
+  var best = null, bd = 1e9;
+  Object.keys(saved).forEach(function(k){
+    var d = Math.abs(+k - t);
+    if (d < bd){ bd = d; best = +k; }
+  });
+  return best;
+}
+
+function updateOfflineLabel(){
+  var n = Object.keys(saved).length;
+  var el = document.getElementById("dlstat");
+  if (!hasCaches){ el.textContent = "Offline saving is not supported in this browser."; return; }
+  el.textContent = n >= 100 ? "✅ Offline ready (" + n + " maps saved)" : (n ? n + " maps saved" : "Nothing saved yet");
+}
+
+function refreshSaved(){
+  if (!hasCaches) { updateOfflineLabel(); return Promise.resolve(); }
+  return caches.open(STORE).then(function(c){ return c.keys(); }).then(function(keys){
+    saved = {};
+    keys.forEach(function(k){
+      var m = k.url.match(/\/coast\/(\d+)$/);
+      if (m) saved[m[1]] = true;
+    });
+    updateOfflineLabel();
+  }).catch(function(){ updateOfflineLabel(); });
+}
+
+function fetchCoast(t){
   var u1 = BASE + "/reconstruct/coastlines/?time=" + t + "&model=" + MODEL;
   var u2 = BASE + "/reconstruct/coastlines/?time=" + t;
-  return getJSON(u1).catch(function(){ return getJSON(u2); }).then(function(j){
-    cache["c" + t] = j; return j;
+  return getJSON(u1).catch(function(){ return getJSON(u2); });
+}
+
+function loadCoast(t){
+  if (cache["c" + t]) return Promise.resolve(cache["c" + t]);
+  return readData("coast/" + t).then(function(d){
+    if (d){ cache["c" + t] = d; return d; }
+    return fetchCoast(t).then(function(j){
+      cache["c" + t] = j;
+      saveData("coast/" + t, j).then(function(){ saved[t] = true; updateOfflineLabel(); });
+      return j;
+    }).catch(function(err){
+      var n = nearestSaved(t);
+      if (n === null) throw err;
+      return readData("coast/" + n).then(function(d2){
+        if (!d2) throw err;
+        nearNote = n;
+        return d2;
+      });
+    });
   });
+}
+
+function downloadAll(){
+  var btn = document.getElementById("dl");
+  var stat = document.getElementById("dlstat");
+  var times = [], t;
+  for (t = 0; t <= 540; t += 5) times.push(t);
+  EXT.forEach(function(e){ if (times.indexOf(e.age) < 0) times.push(e.age); });
+  times.sort(function(a, b){ return a - b; });
+  var i = 0, failed = 0;
+  btn.disabled = true;
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  function next(){
+    if (i >= times.length){
+      btn.disabled = false;
+      refreshSaved().then(function(){
+        if (failed) stat.textContent = "Done, but " + failed + " maps failed. Tap again to retry.";
+      });
+      return;
+    }
+    var a = times[i++];
+    stat.textContent = "Saving " + i + " of " + times.length + "… keep this page open";
+    var job;
+    if (saved[a]) {
+      job = Promise.resolve();
+    } else {
+      job = fetchCoast(a).then(function(j){
+        return saveData("coast/" + a, j).then(function(){ saved[a] = true; });
+      }).then(function(){
+        if (a === 0) return;
+        return fetchPoint(a).then(function(p){ return saveData("pt/" + a, { p: p }); }).catch(function(){});
+      });
+    }
+    job.catch(function(){ failed++; }).then(next);
+  }
+  next();
 }
 
 function firstPoint(j){
@@ -208,12 +321,21 @@ function firstPoint(j){
   return null;
 }
 
+function fetchPoint(t){
+  var u = BASE + "/reconstruct/reconstruct_points/?lons=" + HOME.lon + "&lats=" + HOME.lat + "&time=" + t + "&model=" + MODEL;
+  return getJSON(u).then(function(j){ return firstPoint(j); });
+}
+
 function loadPoint(t){
   if (t === 0) return Promise.resolve([HOME.lon, HOME.lat]);
   if (cache["p" + t]) return Promise.resolve(cache["p" + t]);
-  var u = BASE + "/reconstruct/reconstruct_points/?lons=" + HOME.lon + "&lats=" + HOME.lat + "&time=" + t + "&model=" + MODEL;
-  return getJSON(u).then(function(j){
-    var p = firstPoint(j); cache["p" + t] = p; return p;
+  return readData("pt/" + t).then(function(d){
+    if (d && d.p){ cache["p" + t] = d.p; return d.p; }
+    return fetchPoint(t).then(function(p){
+      cache["p" + t] = p;
+      saveData("pt/" + t, { p: p });
+      return p;
+    });
   });
 }
 
@@ -271,12 +393,16 @@ function showHome(pt, t){
 function render(t){
   var my = ++token;
   setStatus("Loading ancient Earth…");
-  return Promise.all([loadCoast(t), loadPoint(t).catch(function(){ return null; })]).then(function(res){
+  nearNote = null;
+  return loadCoast(t).then(function(coast){
+    var pt_t = (nearNote !== null) ? nearNote : t;
+    return loadPoint(pt_t).catch(function(){ return null; }).then(function(pt){ return [coast, pt]; });
+  }).then(function(res){
     if (my !== token) return;
     last.coast = res[0]; last.pt = res[1];
     draw(res[0], res[1]);
     showHome(res[1], t);
-    setStatus("");
+    setStatus(nearNote !== null ? "Offline: showing nearest saved map (" + nearNote + " Ma)" : "");
   }).catch(function(e){
     if (my !== token) return;
     draw(null, null);
@@ -328,9 +454,15 @@ window.addEventListener("resize", function(){
   sizeCanvas(); draw(last.coast, last.pt);
 });
 
+document.getElementById("dl").addEventListener("click", downloadAll);
+
+if ("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js").catch(function(){});
+}
+
 sizeCanvas();
 showInfo(0);
-render(0);
+refreshSaved().then(function(){ render(0); });
 </script>
 </body>
 </html>
