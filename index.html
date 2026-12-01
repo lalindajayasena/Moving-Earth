@@ -460,9 +460,16 @@ if ("serviceWorker" in navigator){
   navigator.serviceWorker.register("sw.js").catch(function(){});
 }
 
+var startAge = 0;
+try {
+  var am = location.search.match(/[?&]age=(\d+)/);
+  if (am) startAge = Math.min(540, +am[1]);
+} catch (e) {}
+slider.value = startAge;
+
 sizeCanvas();
-showInfo(0);
-refreshSaved().then(function(){ render(0); });
+showInfo(startAge);
+refreshSaved().then(function(){ render(startAge); });
 </script>
 </body>
 </html>
