@@ -232,11 +232,26 @@ function nearestSaved(t){
   return best;
 }
 
+var PERS = null, WAS_FULL = 0, BUSY = false;
+
+function allTimes(){
+  var times = [], t;
+  for (t = 0; t <= 540; t += 5) times.push(t);
+  EXT.forEach(function(e){ if (times.indexOf(e.age) < 0) times.push(e.age); });
+  times.sort(function(a, b){ return a - b; });
+  return times;
+}
+
 function updateOfflineLabel(){
-  var n = Object.keys(saved).length;
+  var n = Object.keys(saved).length, total = allTimes().length;
   var el = document.getElementById("dlstat");
   if (!hasCaches){ el.textContent = "Offline saving is not supported in this browser."; return; }
-  el.textContent = n >= 100 ? "✅ Offline ready (" + n + " maps saved)" : (n ? n + " maps saved" : "Nothing saved yet");
+  if (BUSY) return;
+  var s = n >= total - 2 ? "✅ Offline ready (" + n + " maps saved)" : (n ? n + " of " + total + " maps saved" : "Nothing saved yet");
+  if (WAS_FULL && n < total - 2) s = "⚠️ Your phone cleared some saved maps. " + s;
+  if (PERS === true) s += " · 🔒 protected";
+  else if (PERS === false) s += " · not protected: install the app to protect it";
+  el.textContent = s;
 }
 
 function refreshSaved(){
@@ -280,18 +295,22 @@ function loadCoast(t){
 function downloadAll(){
   var btn = document.getElementById("dl");
   var stat = document.getElementById("dlstat");
-  var times = [], t;
-  for (t = 0; t <= 540; t += 5) times.push(t);
-  EXT.forEach(function(e){ if (times.indexOf(e.age) < 0) times.push(e.age); });
-  times.sort(function(a, b){ return a - b; });
+  if (BUSY) return;
+  var times = allTimes();
   var i = 0, failed = 0;
+  BUSY = true;
   btn.disabled = true;
-  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(function(g){ PERS = g; }).catch(function(){});
   function next(){
     if (i >= times.length){
+      BUSY = false;
       btn.disabled = false;
       refreshSaved().then(function(){
         if (failed) stat.textContent = "Done, but " + failed + " maps failed. Tap again to retry.";
+        else if (Object.keys(saved).length >= times.length - 2){
+          try { WAS_FULL = Date.now(); localStorage.setItem("me_full", String(WAS_FULL)); } catch (e) {}
+          updateOfflineLabel();
+        }
       });
       return;
     }
@@ -467,9 +486,23 @@ try {
 } catch (e) {}
 slider.value = startAge;
 
+var dlParam = /[?&]dl=1/.test(location.search);
+try { WAS_FULL = +localStorage.getItem("me_full") || 0; } catch (e) {}
+try {
+  if (navigator.storage && navigator.storage.persist){
+    navigator.storage.persist().then(function(g){ PERS = g; updateOfflineLabel(); }).catch(function(){});
+  }
+} catch (e) {}
+
 sizeCanvas();
 showInfo(startAge);
-refreshSaved().then(function(){ render(startAge); });
+refreshSaved().then(function(){
+  render(startAge);
+  var n = Object.keys(saved).length, total = allTimes().length, cell = false;
+  try { cell = !!(navigator.connection && navigator.connection.type === "cellular"); } catch (e) {}
+  if (dlParam && navigator.onLine !== false) setTimeout(downloadAll, 800);
+  else if (WAS_FULL && n < total - 2 && navigator.onLine !== false && !cell) setTimeout(downloadAll, 2500); // quietly repair what the phone cleared
+});
 </script>
 </body>
 </html>

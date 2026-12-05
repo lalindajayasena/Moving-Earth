@@ -1,37 +1,16 @@
-var CACHE = "moving-earth-shell-v1";
-var FILES = ["./", "./index.html", "./manifest.json"];
-
-self.addEventListener("install", function (e) {
-  e.waitUntil(
-    caches.open(CACHE).then(function (c) { return c.addAll(FILES); })
-      .then(function () { return self.skipWaiting(); })
-  );
-});
-
-self.addEventListener("activate", function (e) {
-  e.waitUntil(
-    caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) {
-        return k.indexOf("moving-earth-shell") === 0 && k !== CACHE;
-      }).map(function (k) { return caches.delete(k); }));
-    }).then(function () { return self.clients.claim(); })
-  );
-});
-
-self.addEventListener("fetch", function (e) {
-  var req = e.request;
-  if (req.method !== "GET") return;
-  var url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
-  e.respondWith(
-    fetch(req).then(function (res) {
-      var copy = res.clone();
-      caches.open(CACHE).then(function (c) { c.put(req, copy); });
-      return res;
-    }).catch(function () {
-      return caches.match(req).then(function (r) {
-        return r || caches.match("./index.html");
-      });
-    })
-  );
-});
+const C="moving-earth-shell-v2";
+const A=["./", "./index.html", "./manifest.json"];
+self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>Promise.allSettled(A.map(u=>c.add(new Request(u,{cache:"reload"}))))));self.skipWaiting()});
+self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.indexOf("moving-earth-shell")===0&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
+// Open instantly from the phone, then quietly look for a newer copy in the background.
+self.addEventListener("fetch",e=>{
+const r=e.request;if(r.method!=="GET")return;
+const u=new URL(r.url);if(u.origin!==location.origin)return;
+const base=new URL("./",location).pathname;if(u.pathname.indexOf(base)!==0)return;
+e.respondWith((async()=>{
+const hit=await caches.match(r,{ignoreSearch:true});
+const net=fetch(u.href,{cache:"no-cache"}).then(res=>{if(res&&res.ok){const cp=res.clone();caches.open(C).then(c=>c.put(r,cp)).catch(()=>{})}return res}).catch(()=>null);
+if(hit){e.waitUntil(net);return hit}
+const res=await net;
+return res||(await caches.match("./index.html"))||Response.error()
+})())});
