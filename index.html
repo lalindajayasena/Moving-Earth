@@ -104,6 +104,7 @@ body.evon #mapwrap{position:sticky;top:0;z-index:8;box-shadow:0 8px 16px rgba(0,
 .ev-road{background:#2b2410;border:1px solid #8a6a1a;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px;color:#ffe9a8}
 .ev-road.off{background:#2a1b1b;border-color:#7a4a4a;color:#f0c4c4}
 .ev-road .ev-chip{margin-top:6px}
+.ev-phb{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px}
 </style>
 </head>
 <body>
@@ -141,7 +142,7 @@ body.evon #mapwrap{position:sticky;top:0;z-index:8;box-shadow:0 8px 16px rgba(0,
 
 <footer>
   Map: plate model of Merdith et al. (2021), computed live by the GPlates Web Service (EarthByte / AuScope). Land shapes are today's coastlines moved back in time; ancient seas flooded much more land than shown. Needs internet. Ages are approximate (International Commission on Stratigraphy).
-<br>Version: 8 Dec 2026 · build C (road to humans, Back button)</footer>
+<br>Version: 8 Dec 2026 · build D (add your own photos)</footer>
 
 <script>
 "use strict";
@@ -643,7 +644,8 @@ function evHTML(n){
   h += evTimeline();
   h += '<div class="ev-path">' + EVPATH.map(function(id){ return '<button class="ev-chip' + (EVROADON && EVROAD[id] !== undefined ? ' hu' : '') + '" onclick="evGo(\'' + id + '\')">' + evE(EVN[id].name) + '</button>'; }).join("") + '</div>';
   h += '<div class="ev-card" id="evcard" data-id="' + n.id + '">';
-  h += '<div class="ev-ph" id="evph"><span>🦴</span><small>Fossil photo goes here<br>img/' + n.id + '.jpg</small></div>';
+  h += '<div class="ev-ph" id="evph"><span>🦴</span><small>No photo yet</small></div>';
+  h += '<div class="ev-phb"><button class="ev-chip" onclick="evAddPhoto(\'' + n.id + '\')">📷 Add or change my photo</button><button class="ev-chip" id="evrm" style="display:none" onclick="evDelPhoto(\'' + n.id + '\')">🗑 Remove</button></div>';
   h += '<h3>' + evE(n.name) + '</h3>';
   h += '<div class="ev-age">' + evE(evAgeTxt(n)) + ' · ' + evE(periodFor(n.al ? 0 : evT(n)).n) + '</div>';
   if (EVROADON){
@@ -657,7 +659,7 @@ function evHTML(n){
     }
   }
   if (n.newbp) h += '<div class="ev-new">✨ New body plan appears</div>';
-  h += '<div class="ev-bp"><b>🧬 ' + evE(bp[0]) + '</b><p>' + evE(bp[1]) + '</p><div class="ev-bph" id="evbph"></div></div>';
+  h += '<div class="ev-bp"><b>🧬 ' + evE(bp[0]) + '</b><p>' + evE(bp[1]) + '</p><div class="ev-bph" id="evbph"></div><div class="ev-phb"><button class="ev-chip" onclick="evAddPhoto(\'bp-' + n.bpk + '\')">📷 Body plan picture</button><button class="ev-chip" id="evrmb" style="display:none" onclick="evDelPhoto(\'bp-' + n.bpk + '\')">🗑 Remove</button></div></div>';
   h += '<p class="ev-note">' + evE(n.note) + '</p>';
   if (n.x !== null){
     h += '<div class="ev-ext" id="evext"><div>☠ <b>Extinct</b> · <span class="ev-xt">' + evE(evXTxt(n)) + '</span></div>' +
@@ -707,23 +709,93 @@ function evMoveMap(n){
   slider.value = evT(n); onSlide(); evPlace(n);
 }
 
+/* ---- your own photos: picked from the phone's gallery and kept inside the app ---- */
+var PHURL = {};
+function phOpen(){
+  return new Promise(function(res, rej){
+    var r = indexedDB.open("me_photos");
+    r.onupgradeneeded = function(){ if (!r.result.objectStoreNames.contains("p")) r.result.createObjectStore("p", { keyPath:"id" }); };
+    r.onerror = function(){ rej(r.error); };
+    r.onsuccess = function(){
+      var d = r.result; d.onversionchange = function(){ d.close(); };
+      if (d.objectStoreNames.contains("p")){ res(d); return; }
+      var nv = d.version + 1; d.close();
+      var r2 = indexedDB.open("me_photos", nv);
+      r2.onupgradeneeded = function(){ if (!r2.result.objectStoreNames.contains("p")) r2.result.createObjectStore("p", { keyPath:"id" }); };
+      r2.onsuccess = function(){ res(r2.result); };
+      r2.onerror = function(){ rej(r2.error); };
+    };
+  });
+}
+function phDo(mode, fn){
+  return phOpen().then(function(d){
+    return new Promise(function(res, rej){
+      var cl = function(){ try { d.close(); } catch (e) {} };
+      try {
+        var t = d.transaction("p", mode), q = fn(t.objectStore("p"));
+        t.oncomplete = function(){ cl(); res(q && q.result); };
+        t.onerror = t.onabort = function(){ cl(); rej(t.error); };
+      } catch (e) { cl(); rej(e); }
+    });
+  });
+}
+function phGet(id){ return phDo("readonly", function(o){ return o.get(id); }).then(function(r){ return (r && r.blob) || null; }).catch(function(){ return null; }); }
+function phPut(id, blob){ return phDo("readwrite", function(o){ o.put({ id:id, blob:blob }); }); }
+function phDel(id){ return phDo("readwrite", function(o){ o.delete(id); }); }
+function phUrl(id){
+  if (PHURL[id] !== undefined) return Promise.resolve(PHURL[id]);
+  return phGet(id).then(function(b){ PHURL[id] = b ? URL.createObjectURL(b) : ""; return PHURL[id]; });
+}
+function phForget(id){ try { if (PHURL[id]) URL.revokeObjectURL(PHURL[id]); } catch (e) {} delete PHURL[id]; }
+function phResize(file){   // make big phone photos small (about 100 KB) so they load fast and use little space
+  return new Promise(function(res, rej){
+    var url = URL.createObjectURL(file), im = new Image();
+    im.onload = function(){
+      var k = Math.min(1, 1000 / Math.max(im.width, im.height)), w = Math.round(im.width * k), h = Math.round(im.height * k);
+      var c = document.createElement("canvas"); c.width = w; c.height = h;
+      c.getContext("2d").drawImage(im, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      c.toBlob(function(b){ if (b) res(b); else rej(new Error("the picture could not be shrunk")); }, "image/jpeg", 0.82);
+    };
+    im.onerror = function(){ URL.revokeObjectURL(url); rej(new Error("this phone cannot open that file as a picture")); };
+    im.src = url;
+  });
+}
+function evAddPhoto(id){
+  var i = document.createElement("input"); i.type = "file"; i.accept = "image/*";
+  i.onchange = function(){
+    var f = i.files && i.files[0]; if (!f) return;
+    phResize(f).then(function(b){ return phPut(id, b); })
+      .then(function(){ phForget(id); if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); evShow(false); })
+      .catch(function(e){ alert("The picture could not be saved: " + ((e && (e.name ? e.name + " " : "") + (e.message || "")) || e)); });
+  };
+  i.click();
+}
+function evDelPhoto(id){
+  if (!confirm("Remove your picture?")) return;
+  phDel(id).then(function(){ phForget(id); evShow(false); }).catch(function(){});
+}
+
 function evShow(move){
   var n = EVN[EVPATH[EVPATH.length - 1]], el = document.getElementById("evo");
   el.innerHTML = evHTML(n);
   var p = el.querySelector(".ev-path"); if (p) p.scrollLeft = p.scrollWidth;
-  evImg(n.id, function(u){
+  phUrl(n.id).then(function(u){
     var ph = document.getElementById("evph");
-    if (ph && ph.parentNode.getAttribute("data-id") === n.id){ ph.style.backgroundImage = "url('" + u + "')"; ph.classList.add("has"); }
+    if (!ph || !ph.parentNode || ph.parentNode.getAttribute("data-id") !== n.id) return;
+    if (u){ ph.style.backgroundImage = "url('" + u + "')"; ph.classList.add("has"); var rm = document.getElementById("evrm"); if (rm) rm.style.display = "inline-block"; }
+    else evImg(n.id, function(u2){ var ph2 = document.getElementById("evph"); if (ph2 && ph2.parentNode && ph2.parentNode.getAttribute("data-id") === n.id){ ph2.style.backgroundImage = "url('" + u2 + "')"; ph2.classList.add("has"); } });
   });
-  if (n.bpk) evImg("bp-" + n.bpk, function(u){
+  if (n.bpk) phUrl("bp-" + n.bpk).then(function(u){
     var b = document.getElementById("evbph");
-    if (b){ b.style.backgroundImage = "url('" + u + "')"; b.style.display = "block"; }
+    if (!b) return;
+    if (u){ b.style.backgroundImage = "url('" + u + "')"; b.style.display = "block"; var rb = document.getElementById("evrmb"); if (rb) rb.style.display = "inline-block"; }
+    else evImg("bp-" + n.bpk, function(u2){ var b2 = document.getElementById("evbph"); if (b2){ b2.style.backgroundImage = "url('" + u2 + "')"; b2.style.display = "block"; } });
   });
   Array.prototype.forEach.call(el.querySelectorAll(".ev-b"), function(b){
     var id = b.getAttribute("data-id");
-    evImg(id, function(u){
-      b.style.backgroundImage = "linear-gradient(rgba(10,20,40,.55),rgba(10,20,40,.82)),url('" + u + "')";
-    });
+    var paint = function(u){ b.style.backgroundImage = "linear-gradient(rgba(10,20,40,.55),rgba(10,20,40,.82)),url('" + u + "')"; };
+    phUrl(id).then(function(u){ if (u) paint(u); else evImg(id, paint); });
   });
   evCap(n);
   if (move) evMoveMap(n);
