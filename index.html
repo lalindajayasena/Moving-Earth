@@ -55,13 +55,13 @@
 .ev-card{background:#16253b;border-radius:14px;padding:12px;margin-top:2px}
 .ev-ph{aspect-ratio:16/9;border:2px dashed #3a5780;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#6f87a6;background-size:cover;background-position:center;text-align:center}
 .ev-ph span{font-size:34px}.ev-ph small{font-size:11px}
-.ev-ph.has{border:0}.ev-ph.has span,.ev-ph.has small{display:none}
+.ev-ph.has{aspect-ratio:auto;border:0;display:block;background:#0b1424;padding:0;overflow:hidden}.ev-ph img{display:block;margin:0 auto;max-width:100%;max-height:70vh;width:auto;height:auto;border-radius:10px}
 .ev-card h3{margin:10px 0 2px;font-size:20px}
 .ev-age{color:#ffd166;font-size:13px;margin-bottom:6px}
 .ev-new{display:inline-block;background:linear-gradient(90deg,#7a3cff,#ff3c9a,#ffb938,#7a3cff);background-size:300% 100%;animation:evshine 2.4s linear infinite;color:#fff;font-weight:700;font-size:12px;padding:4px 10px;border-radius:12px;margin:2px 0 8px}
 .ev-bp{background:#0f1c30;border-radius:10px;padding:8px 10px;margin:6px 0}
 .ev-bp b{font-size:13px;color:#9fd0f2}.ev-bp p{margin:3px 0 0;font-size:12px;color:#9db2cc}
-.ev-bph{aspect-ratio:16/9;border-radius:8px;background-size:contain;background-repeat:no-repeat;background-position:center;margin-top:6px;display:none}
+.ev-bph{border-radius:8px;margin-top:6px;display:none;background:#0b1424;overflow:hidden}.ev-bph img{display:block;margin:0 auto;max-width:100%;max-height:50vh;width:auto;height:auto}
 .ev-note{font-size:14px;margin:8px 0}
 .ev-ext{background:#2a1618;border:1px solid #7a3a3a;border-radius:10px;padding:8px 10px;margin:8px 0}
 .ev-xc{font-size:12px;color:#d9a5a5;margin:2px 0 8px}
@@ -105,6 +105,11 @@ body.evon #mapwrap{position:sticky;top:0;z-index:8;box-shadow:0 8px 16px rgba(0,
 .ev-road.off{background:#2a1b1b;border-color:#7a4a4a;color:#f0c4c4}
 .ev-road .ev-chip{margin-top:6px}
 .ev-phb{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px}
+.ev-mynote{margin:10px 0 4px}
+.ev-mynote label{display:block;font-size:12px;font-weight:700;color:#9fd0f2}
+.ev-mynote textarea{width:100%;min-height:72px;margin-top:4px;background:#0f1c30;color:#e8eef6;border:1px solid #34527c;border-radius:10px;padding:8px;font:14px/1.4 system-ui,sans-serif;resize:vertical}
+.ev-ns{font-size:11px;color:#7fc99a;min-height:14px}
+.ev-nt{position:absolute;right:8px;bottom:6px;font-size:12px}
 </style>
 </head>
 <body>
@@ -142,7 +147,7 @@ body.evon #mapwrap{position:sticky;top:0;z-index:8;box-shadow:0 8px 16px rgba(0,
 
 <footer>
   Map: plate model of Merdith et al. (2021), computed live by the GPlates Web Service (EarthByte / AuScope). Land shapes are today's coastlines moved back in time; ancient seas flooded much more land than shown. Needs internet. Ages are approximate (International Commission on Stratigraphy).
-<br>Version: 8 Dec 2026 · build D (add your own photos)</footer>
+<br>Version: 8 Dec 2026 · build E (my notes, picture frames that fit)</footer>
 
 <script>
 "use strict";
@@ -626,7 +631,7 @@ function evBtn(n, i){
   return '<button class="ev-b ' + t + (hu ? ' hu' : '') + '" style="--i:' + i + '" data-id="' + n.id + '"' +
     ' onpointerdown="this.classList.add(\'down\')" onpointerup="this.classList.remove(\'down\')"' +
     ' onpointerleave="this.classList.remove(\'down\')" onpointercancel="this.classList.remove(\'down\')"' +
-    ' onclick="evPress(this)"><span class="ev-bt">' + tag + '</span>' + (hu ? '<span class="ev-star">★ road to humans</span>' : '') + '<b>' + evE(n.name) + '</b><small>' + evE(evShort(n)) + '</small></button>';
+    ' onclick="evPress(this)"><span class="ev-bt">' + tag + '</span>' + (hu ? '<span class="ev-star">★ road to humans</span>' : '') + (evNoteGet(n.id) ? '<span class="ev-nt">📝</span>' : '') + '<b>' + evE(n.name) + '</b><small>' + evE(evShort(n)) + '</small></button>';
 }
 
 function evTimeline(){
@@ -661,6 +666,7 @@ function evHTML(n){
   if (n.newbp) h += '<div class="ev-new">✨ New body plan appears</div>';
   h += '<div class="ev-bp"><b>🧬 ' + evE(bp[0]) + '</b><p>' + evE(bp[1]) + '</p><div class="ev-bph" id="evbph"></div><div class="ev-phb"><button class="ev-chip" onclick="evAddPhoto(\'bp-' + n.bpk + '\')">📷 Body plan picture</button><button class="ev-chip" id="evrmb" style="display:none" onclick="evDelPhoto(\'bp-' + n.bpk + '\')">🗑 Remove</button></div></div>';
   h += '<p class="ev-note">' + evE(n.note) + '</p>';
+  h += '<div class="ev-mynote"><label for="evmn">📝 My note</label><textarea id="evmn" rows="3" placeholder="Write your own note about ' + evE(n.name) + '…" onblur="evNoteFlush()" oninput="evNoteInput(\'' + n.id + '\', this)">' + evE(evNoteGet(n.id)) + '</textarea><div class="ev-ns" id="evns"></div></div>';
   if (n.x !== null){
     h += '<div class="ev-ext" id="evext"><div>☠ <b>Extinct</b> · <span class="ev-xt">' + evE(evXTxt(n)) + '</span></div>' +
          '<div class="ev-xc">' + evE(n.xc) + '</div>' +
@@ -776,21 +782,48 @@ function evDelPhoto(id){
   phDel(id).then(function(){ phForget(id); evShow(false); }).catch(function(){});
 }
 
+/* ---- my own notes (kept on this phone) ---- */
+var EVNOTES = null, EVNPEND = null, EVNTIMER = 0;
+function evSetPic(el, u){ el.innerHTML = '<img alt="" src="' + String(u).replace(/"/g, "&quot;") + '">'; }
+function evNotesLoad(){
+  if (EVNOTES) return EVNOTES;
+  try { EVNOTES = JSON.parse(localStorage.getItem("ev_notes") || "{}") || {}; } catch (e) { EVNOTES = {}; }
+  return EVNOTES;
+}
+function evNoteGet(id){ return evNotesLoad()[id] || ""; }
+function evNoteFlush(){
+  clearTimeout(EVNTIMER);
+  if (!EVNPEND) return;
+  var p = EVNPEND; EVNPEND = null;
+  var N = evNotesLoad(), good = true;
+  if (p.v.trim()) N[p.id] = p.v; else delete N[p.id];
+  try { localStorage.setItem("ev_notes", JSON.stringify(N)); } catch (e) { good = false; alert("Your note could not be saved because the browser storage is full."); }
+  var st = document.getElementById("evns"); if (st) st.textContent = good ? "Saved ✓" : "Not saved";
+}
+function evNoteInput(id, el){
+  EVNPEND = { id:id, v:el.value };
+  var st = document.getElementById("evns"); if (st) st.textContent = "…";
+  clearTimeout(EVNTIMER); EVNTIMER = setTimeout(evNoteFlush, 600);
+}
+window.addEventListener("pagehide", evNoteFlush);
+document.addEventListener("visibilitychange", function(){ if (document.hidden) evNoteFlush(); });
+
 function evShow(move){
+  evNoteFlush();
   var n = EVN[EVPATH[EVPATH.length - 1]], el = document.getElementById("evo");
   el.innerHTML = evHTML(n);
   var p = el.querySelector(".ev-path"); if (p) p.scrollLeft = p.scrollWidth;
   phUrl(n.id).then(function(u){
     var ph = document.getElementById("evph");
     if (!ph || !ph.parentNode || ph.parentNode.getAttribute("data-id") !== n.id) return;
-    if (u){ ph.style.backgroundImage = "url('" + u + "')"; ph.classList.add("has"); var rm = document.getElementById("evrm"); if (rm) rm.style.display = "inline-block"; }
-    else evImg(n.id, function(u2){ var ph2 = document.getElementById("evph"); if (ph2 && ph2.parentNode && ph2.parentNode.getAttribute("data-id") === n.id){ ph2.style.backgroundImage = "url('" + u2 + "')"; ph2.classList.add("has"); } });
+    if (u){ evSetPic(ph, u); ph.classList.add("has"); var rm = document.getElementById("evrm"); if (rm) rm.style.display = "inline-block"; }
+    else evImg(n.id, function(u2){ var ph2 = document.getElementById("evph"); if (ph2 && ph2.parentNode && ph2.parentNode.getAttribute("data-id") === n.id){ evSetPic(ph2, u2); ph2.classList.add("has"); } });
   });
   if (n.bpk) phUrl("bp-" + n.bpk).then(function(u){
     var b = document.getElementById("evbph");
     if (!b) return;
-    if (u){ b.style.backgroundImage = "url('" + u + "')"; b.style.display = "block"; var rb = document.getElementById("evrmb"); if (rb) rb.style.display = "inline-block"; }
-    else evImg("bp-" + n.bpk, function(u2){ var b2 = document.getElementById("evbph"); if (b2){ b2.style.backgroundImage = "url('" + u2 + "')"; b2.style.display = "block"; } });
+    if (u){ evSetPic(b, u); b.style.display = "block"; var rb = document.getElementById("evrmb"); if (rb) rb.style.display = "inline-block"; }
+    else evImg("bp-" + n.bpk, function(u2){ var b2 = document.getElementById("evbph"); if (b2){ evSetPic(b2, u2); b2.style.display = "block"; } });
   });
   Array.prototype.forEach.call(el.querySelectorAll(".ev-b"), function(b){
     var id = b.getAttribute("data-id");
