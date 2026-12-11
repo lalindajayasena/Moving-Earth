@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moving Earth</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b1320">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0b1320;color:#e8eef6;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45}
+  header{padding:12px 14px 4px}
+  h1{margin:0;font-size:20px;letter-spacing:.5px}
+  #age{font-size:26px;font-weight:700;color:#ffd166;margin-top:2px}
+  #period{font-size:15px;color:#9fc98c}
+  #mapwrap{position:relative;margin:8px 8px 0;border-radius:10px;overflow:hidden;background:#12304f}
+  canvas{display:block;width:100%;height:auto}
+  #status{position:absolute;left:8px;bottom:6px;font-size:12px;color:#cfe3f5;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:8px}
+  #status:empty{display:none}
+  #controls{display:flex;align-items:center;gap:10px;padding:10px 12px 2px}
+  #play{width:46px;height:46px;border-radius:50%;border:0;background:#ffd166;color:#111;font-size:20px;flex:none}
+  #slider{flex:1;height:40px;accent-color:#ffd166}
+  #chips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 12px 8px;align-items:center}
+  #chips span{font-size:12px;color:#9fb3c8}
+  .chip{border:1px solid #c0392b;background:#2a1216;color:#ffb3a8;border-radius:14px;padding:6px 10px;font-size:12px}
+  #home{margin:0 12px 8px;padding:8px 10px;border-radius:8px;background:#1b2a41;font-size:13px;color:#cfe3f5}
+  #alert{display:none;margin:0 12px 8px;padding:10px;border-radius:8px;background:#5c1a1a;border:1px solid #e74c3c;font-size:14px}
+  .card{margin:0 12px 10px;padding:12px;border-radius:10px;background:#142238}
+  .card h2{margin:0 0 6px;font-size:15px;color:#ffd166}
+  .card ul{margin:0;padding-left:18px}
+  .card li{margin:2px 0;font-size:14px}
+  .card p{margin:0;font-size:14px}
+  .ext{border-left:4px solid #e74c3c;padding-left:10px;margin:8px 0}
+  .ext b{color:#ff9d8f}
+  footer{padding:6px 14px 30px;font-size:11px;color:#7f93a8}
+  #offrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 12px 8px}
+  #dl{border:0;border-radius:18px;background:#2e86de;color:#fff;font-size:14px;padding:10px 14px}
+  #dl:disabled{background:#456}
+  #dlstat{font-size:12px;color:#9fb3c8}
+#evrow{margin:0 12px 8px}
+.evbtn{width:100%;border:0;border-radius:16px;padding:14px 16px;font:700 16px system-ui,sans-serif;color:#1a1208;background:linear-gradient(#ffd98a,#ffb938);box-shadow:0 6px 0 #9a6a10,0 10px 18px rgba(0,0,0,.4);transition:transform .08s,box-shadow .08s;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.evbtn small{font-weight:500;font-size:12px;opacity:.75}
+.evbtn:active{transform:translateY(5px);box-shadow:0 1px 0 #9a6a10,0 3px 6px rgba(0,0,0,.4)}
+#evo{margin:0 12px 10px;padding:12px;border-radius:14px;background:#101a2a;border:1px solid #2c4468}
+.ev-top{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.ev-top b{font-size:15px;color:#ffd166}
+.ev-top button{background:#22344f;color:#dbe8f8;border:0;border-radius:10px;padding:7px 10px;font-size:13px}
+.ev-tl{position:relative;height:30px;margin:12px 4px 2px}
+.ev-tl i.line{position:absolute;left:0;right:0;top:13px;height:3px;background:linear-gradient(90deg,#c9873a,#3f8a3f,#2a6aa0);border-radius:2px}
+.ev-tl i.d{position:absolute;top:8px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#ffd166;border:2px solid #101a2a}
+.ev-tl i.d.cur{top:5px;width:18px;height:18px;margin-left:-9px;background:#ff7a3c;animation:evpulse 1.4s infinite}
+.ev-tl span{position:absolute;top:-4px;font-size:10px;color:#8ba0ba}
+.ev-path{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;white-space:nowrap}
+.ev-chip{flex:none;background:#1c2d46;color:#cfe0f5;border:1px solid #34527c;border-radius:14px;padding:6px 11px;font-size:12px}
+.ev-card{background:#16253b;border-radius:14px;padding:12px;margin-top:2px}
+.ev-ph{aspect-ratio:16/9;border:2px dashed #3a5780;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#6f87a6;background-size:cover;background-position:center;text-align:center}
+.ev-ph span{font-size:34px}.ev-ph small{font-size:11px}
+.ev-ph.has{aspect-ratio:auto;border:0;display:block;background:#0b1424;padding:0;overflow:hidden}.ev-ph img{display:block;margin:0 auto;max-width:100%;max-height:70vh;width:auto;height:auto;border-radius:10px}
+.ev-card h3{margin:10px 0 2px;font-size:20px}
+.ev-age{color:#ffd166;font-size:13px;margin-bottom:6px}
+.ev-new{display:inline-block;background:linear-gradient(90deg,#7a3cff,#ff3c9a,#ffb938,#7a3cff);background-size:300% 100%;animation:evshine 2.4s linear infinite;color:#fff;font-weight:700;font-size:12px;padding:4px 10px;border-radius:12px;margin:2px 0 8px}
+.ev-bp{background:#0f1c30;border-radius:10px;padding:8px 10px;margin:6px 0}
+.ev-bp b{font-size:13px;color:#9fd0f2}.ev-bp p{margin:3px 0 0;font-size:12px;color:#9db2cc}
+.ev-bph{border-radius:8px;margin-top:6px;display:none;background:#0b1424;overflow:hidden}.ev-bph img{display:block;margin:0 auto;max-width:100%;max-height:50vh;width:auto;height:auto}
+.ev-note{font-size:14px;margin:8px 0}
+.ev-ext{background:#2a1618;border:1px solid #7a3a3a;border-radius:10px;padding:8px 10px;margin:8px 0}
+.ev-xc{font-size:12px;color:#d9a5a5;margin:2px 0 8px}
+.ev-die{background:linear-gradient(#a33,#722);color:#fff;border:0;border-radius:12px;padding:10px 14px;font-weight:700;box-shadow:0 4px 0 #3d1010;transition:transform .08s,box-shadow .08s}
+.ev-die:active,.ev-die.pressed{transform:translateY(3px);box-shadow:0 1px 0 #3d1010}
+.ev-live{background:#12301d;border:1px solid #2f7d4a;border-radius:10px;padding:8px 10px;margin:8px 0;color:#9fe3b3}
+.ev-side{background:#1d2430;border-radius:10px;padding:8px 10px;margin:8px 0;color:#9db2cc;font-size:13px}
+.ev-nh{margin:12px 0 6px;font-size:13px;color:#9db2cc}
+.ev-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ev-b{position:relative;border:0;border-radius:14px;padding:12px 10px;text-align:left;color:#fff;font-family:system-ui,sans-serif;min-height:68px;background-image:linear-gradient(#2f6fb3,#245a96);box-shadow:0 5px 0 #143a63;transition:transform .08s,box-shadow .08s;animation:evpop .45s cubic-bezier(.2,1.5,.4,1) backwards;animation-delay:calc(var(--i)*70ms);background-size:cover;background-position:center}
+.ev-b b{display:block;font-size:13.5px;line-height:1.2;padding-right:16px}
+.ev-b small{display:block;margin-top:4px;font-size:11px;opacity:.85}
+.ev-bt{position:absolute;right:8px;top:7px;font-size:12px;opacity:.9}
+.ev-b.down,.ev-b:active{transform:translateY(4px);box-shadow:0 1px 0 #143a63}
+.ev-b.pressed{animation:evpress .26s ease-out}
+.ev-b.ex{background-image:linear-gradient(#5a4a4a,#3a2f2f);box-shadow:0 5px 0 #231a1a}
+.ev-b.ex.down,.ev-b.ex:active{box-shadow:0 1px 0 #231a1a}
+.ev-b.lv{background-image:linear-gradient(#2f9b57,#217a42);box-shadow:0 5px 0 #124a27}
+.ev-b.lv.down,.ev-b.lv:active{box-shadow:0 1px 0 #124a27}
+.ev-b.sd{background-image:linear-gradient(#4b5568,#39414f);box-shadow:0 5px 0 #20252d}
+.ev-b.sd.down,.ev-b.sd:active{box-shadow:0 1px 0 #20252d}
+.ev-foot{font-size:11px;color:#7f93a8;margin:12px 0 0}
+@keyframes evpop{from{opacity:0;transform:translateY(14px) scale(.6)}to{opacity:1;transform:none}}
+@keyframes evpress{0%{transform:translateY(0)}45%{transform:translateY(5px);box-shadow:0 0 0 #000}100%{transform:translateY(0)}}
+@keyframes evpulse{0%,100%{box-shadow:0 0 0 4px rgba(255,122,60,.35)}50%{box-shadow:0 0 0 9px rgba(255,122,60,.05)}}
+@keyframes evshine{to{background-position:300% 0}}
+@keyframes evdie{0%{transform:none;filter:none}15%{transform:translateX(-5px)}30%{transform:translateX(5px)}45%{transform:translateX(-4px)}60%{transform:translateX(3px);filter:grayscale(.6)}100%{transform:translateY(4px) scale(.98);filter:grayscale(1) brightness(.6);opacity:.8}}
+.ev-card.dead{animation:evdie 1.2s ease-out forwards}
+.ev-card.dead h3{text-decoration:line-through;text-decoration-color:#c44}
+#mapwrap.flash{animation:evflash 1.2s ease-out}
+@keyframes evflash{0%{box-shadow:0 0 0 0 rgba(255,60,60,.9)}100%{box-shadow:0 0 0 24px rgba(255,60,60,0)}}
+body.evon #mapwrap{position:sticky;top:0;z-index:8;box-shadow:0 8px 16px rgba(0,0,0,.55)}
+#evcap{position:absolute;left:8px;top:6px;font-size:12px;font-weight:700;color:#fff;background:rgba(0,0,0,.6);padding:3px 9px;border-radius:10px;display:none;max-width:92%}
+@media (prefers-reduced-motion:reduce){.ev-b,.ev-new,.ev-tl i.d.cur{animation:none}}
+.ev-b.hu{animation:evpop .45s cubic-bezier(.2,1.5,.4,1) backwards,evglow 1.6s ease-in-out .6s infinite;outline:3px solid #ffd166;outline-offset:2px;margin-top:6px}
+.ev-b.hu.pressed{animation:evpress .26s ease-out}
+.ev-star{position:absolute;left:8px;top:-12px;background:#ffd166;color:#4a3000;font-weight:800;font-size:10.5px;padding:2px 8px;border-radius:9px;box-shadow:0 2px 0 #9a6a10;white-space:nowrap}
+@keyframes evglow{0%,100%{filter:drop-shadow(0 0 3px rgba(255,209,102,.35))}50%{filter:drop-shadow(0 0 10px rgba(255,209,102,.95))}}
+.ev-chip.hu{border-color:#ffd166;color:#ffe9a8;background:#2b2a14}
+.ev-road{background:#2b2410;border:1px solid #8a6a1a;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px;color:#ffe9a8}
+.ev-road.off{background:#2a1b1b;border-color:#7a4a4a;color:#f0c4c4}
+.ev-road .ev-chip{margin-top:6px}
+.ev-phb{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px}
+.ev-mynote{margin:10px 0 4px}
+.ev-mynote label{display:block;font-size:12px;font-weight:700;color:#9fd0f2}
+.ev-mynote textarea{width:100%;min-height:72px;margin-top:4px;background:#0f1c30;color:#e8eef6;border:1px solid #34527c;border-radius:10px;padding:8px;font:14px/1.4 system-ui,sans-serif;resize:vertical}
+.ev-ns{font-size:11px;color:#7fc99a;min-height:14px}
+.ev-nt{position:absolute;right:8px;bottom:6px;font-size:12px}
+.ev-b.inf{background-image:linear-gradient(#34405e,#27304a);border:2px dashed #8fb0e0;box-shadow:0 5px 0 #151c30}
+.ev-b.inf.down,.ev-b.inf:active{box-shadow:0 1px 0 #151c30}
+.ev-inf{background:#1a2440;border:1px dashed #6f8fc9;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13px;color:#c9d8f5}
+.ev-how{font-size:12px;color:#9db2cc;margin:2px 0 6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🌍 Moving Earth</h1>
+  <div id="age">Today</div>
+  <div id="period"></div>
+</header>
+
+<div id="mapwrap">
+  <canvas id="map"></canvas>
+  <div id="status"></div><div id="evcap"></div>
+</div>
+
+<div id="controls">
+  <button id="play" aria-label="Play">▶</button>
+  <input id="slider" type="range" min="0" max="540" step="1" value="0">
+</div>
+
+<div id="chips">
+  <span>Jump to a mass extinction:</span>
+</div>
+
+<div id="evrow"><button id="evbtn" class="evbtn" onclick="evToggle()"><span>🦴 Vertebrate evolution</span><small>start in the Cambrian</small></button></div>
+<div id="evo" style="display:none"></div>
+
+<div id="offrow">
+  <button id="dl">⬇ Save maps for offline use</button>
+  <span id="dlstat"></span>
+</div>
+
+<div id="home"></div>
+<div id="alert"></div>
+<div id="info"></div>
+
+<footer>
+  Map: plate model of Merdith et al. (2021), computed live by the GPlates Web Service (EarthByte / AuScope). Land shapes are today's coastlines moved back in time; ancient seas flooded much more land than shown. Needs internet. Ages are approximate (International Commission on Stratigraphy).
+<br>Version: 10 Dec 2026 · build G (fossils shown as relatives, branching tree)</footer>
+
+<script>
+"use strict";
+
+var BASE = "https://gws.gplates.org";
+var MODEL = "MERDITH2021";
+var HOME = { lon: 80.7, lat: 7.9 }; // Sri Lanka today
+
+var PERIODS = [
+ { n:"Quaternary", start:2.58, end:0, earth:"Ice-age cycles. The continents are in their modern places, but sea level rises and falls with the ice.",
+   animals:["Woolly mammoth","Sabre-toothed cat (Smilodon)","Giant ground sloths","Neanderthals and then Homo sapiens (about 300,000 years ago)"],
+   plants:["Grasslands and cold steppe","Temperate forests that advance and retreat with the ice"] },
+ { n:"Neogene", start:23.03, end:2.58, earth:"India has collided with Asia and the Himalaya are rising. The Atlantic keeps widening and the world slowly cools.",
+   animals:["Megalodon (giant shark)","Mastodons and early elephants","Many apes; early human relatives (Sahelanthropus, Australopithecus)","Grazing horses and antelopes"],
+   plants:["Grasslands spread widely (C4 grasses)","Savanna replaces forest in many regions"] },
+ { n:"Paleogene", start:66, end:23.03, earth:"India is racing north toward Asia. The Atlantic opens and Australia separates from Antarctica. Early Eocene is a hothouse world.",
+   animals:["Early whales (Basilosaurus)","Early horses (Eohippus)","Titanoboa, giant snake","Gastornis, giant flightless bird","First primates"],
+   plants:["Palm trees and rainforest reach very high latitudes","Flowering plants dominate; grasses appear late"] },
+ { n:"Cretaceous", start:145, end:66, earth:"Pangaea is breaking apart. The Atlantic widens, India drifts away from Madagascar, sea level is very high and the climate is warm.",
+   animals:["Tyrannosaurus, Triceratops, Velociraptor","Mosasaurs in the seas","Early birds and early snakes","Bees and many new insects","Early placental and marsupial mammals"],
+   plants:["First flowering plants (angiosperms), about 130 million years ago","Conifers, ferns and cycads still common"] },
+ { n:"Jurassic", start:201.4, end:145, earth:"Pangaea splits into northern Laurasia and southern Gondwana. New oceans open.",
+   animals:["Giant sauropods (Brachiosaurus, Diplodocus)","Stegosaurus and Allosaurus","Archaeopteryx, an early bird","Plesiosaurs and ichthyosaurs","Early mammals, small and mostly nocturnal"],
+   plants:["Conifer forests","Cycads, ginkgoes and tree ferns","Bennettitales"] },
+ { n:"Triassic", start:251.9, end:201.4, earth:"One supercontinent, Pangaea. The interior is very dry and hot. The first dinosaurs appear around 230 million years ago.",
+   animals:["First dinosaurs (Eoraptor)","First pterosaurs and early turtles","Ichthyosaurs in the seas","Lystrosaurus and cynodonts, survivors of the Permian crisis","First true mammals near the end"],
+   plants:["Conifers, cycads, ginkgoes","Seed ferns (Dicroidium) in the south"] },
+ { n:"Permian", start:298.9, end:251.9, earth:"Pangaea is fully assembled. Huge deserts inside the continent. Ice sheets in the far south early in the period.",
+   animals:["Dimetrodon (a synapsid, closer to us than to dinosaurs)","Gorgonopsids, mammal-line predators","Mesosaurus","Giant amphibians","Trilobites last appear at the end"],
+   plants:["Glossopteris forests across Gondwana","Conifers spread; coal swamps shrink"] },
+ { n:"Carboniferous", start:358.9, end:298.9, earth:"Continents collide to form Pangaea. Vast tropical coal swamps. Oxygen is higher than today.",
+   animals:["Giant dragonfly Meganeura","Arthropleura, a giant millipede","First amniotes (Hylonomus)","Large amphibians","Early sharks and many ray-finned fishes"],
+   plants:["Tree-sized club mosses (Lepidodendron)","Giant horsetails and tree ferns","First seed plants. These forests became our coal."] },
+ { n:"Devonian", start:419.2, end:358.9, earth:"Laurussia and Gondwana drift toward each other. The first real forests grow. Warm shallow seas, big reefs.",
+   animals:["Age of Fishes: Dunkleosteus, a giant armoured fish","Tiktaalik and Ichthyostega, fish and early four-legged animals","Ammonoids","First insects, first land animals in numbers"],
+   plants:["Archaeopteris, the first true trees","Early seed plants appear late","Roots change soils and the air"] },
+ { n:"Silurian", start:443.8, end:419.2, earth:"Warm, shallow seas after the ice age. Land is still mostly bare.",
+   animals:["Eurypterids (sea scorpions)","First jawed fishes (placoderms, spiny sharks)","Jawless fishes","Corals and reefs rebuild","First land arthropods"],
+   plants:["Cooksonia, one of the first vascular land plants","Mosses and liverworts at the water's edge"] },
+ { n:"Ordovician", start:485.4, end:443.8, earth:"Gondwana sits near the South Pole. Seas are rich in life. A glaciation ends the period.",
+   animals:["Giant orthocone nautiloids","Graptolites and brachiopods","Trilobites","First jawless fishes spread","First reef corals"],
+   plants:["First land plants, simple liverwort-like forms (spores about 470 million years ago)","Green algae in the seas"] },
+ { n:"Cambrian", start:538.8, end:485.4, earth:"Gondwana is large and in the south. Sea level is high. Animals with hard parts appear in the 'Cambrian explosion'.",
+   animals:["Trilobites","Anomalocaris, a top predator","Opabinia and Hallucigenia","Early chordates (Pikaia, Haikouichthys)","Archaeocyathid reefs"],
+   plants:["No land plants yet. The land is bare rock and microbial crust.","Algae and microbial mats in the seas"] }
+];
+
+var EXT = [
+ { age:445, period:"Ordovician", name:"End-Ordovician extinction", loss:"about 85% of species",
+   cause:"Ice age and falling sea level, then warming and low oxygen in the oceans. Mostly marine life was hit (trilobites, brachiopods, graptolites)." },
+ { age:372, period:"Devonian", name:"Late Devonian extinction", loss:"about 75% of species",
+   cause:"Low oxygen in the seas, climate change and the spread of forests changing the chemistry of water. Reef builders and many armoured fishes were lost." },
+ { age:252, period:"Permian", name:"End-Permian extinction ('The Great Dying')", loss:"about 81% of marine species (some estimates higher)",
+   cause:"Huge volcanic eruptions (Siberian Traps), extreme heat, acid oceans and no oxygen. The worst extinction known. Trilobites ended." },
+ { age:201, period:"Triassic", name:"End-Triassic extinction", loss:"about 76% of species",
+   cause:"Volcanism as Pangaea began to split (CAMP). It cleared the way for dinosaurs to dominate." },
+ { age:66, period:"Cretaceous", name:"End-Cretaceous extinction", loss:"about 76% of species",
+   cause:"A large asteroid hit Chicxulub, Mexico, plus huge eruptions in India (Deccan). Non-bird dinosaurs, mosasaurs and ammonites vanished; mammals and birds survived." }
+];
+
+var cv = document.getElementById("map");
+var slider = document.getElementById("slider");
+var cache = {};
+var token = 0, timer = null, playing = false;
+var last = { coast:null, pt:null, t:null };
+
+function sizeCanvas(){
+  var w = cv.parentElement.clientWidth;
+  var dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(w * dpr);
+  cv.height = Math.round(w * dpr / 2);
+}
+
+function ring(ctx, r, W, H){
+  var prev = null;
+  for (var i = 0; i < r.length; i++){
+    var p = r[i];
+    var x = (p[0] + 180) / 360 * W;
+    var y = (90 - p[1]) / 180 * H;
+    if (i === 0 || Math.abs(p[0] - prev) > 180) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    prev = p[0];
+  }
+}
+
+function draw(coast, pt){
+  var ctx = cv.getContext("2d");
+  var W = cv.width, H = cv.height, dpr = window.devicePixelRatio || 1;
+  ctx.fillStyle = "#12304f";
+  ctx.fillRect(0, 0, W, H);
+  ctx.lineWidth = 1;
+  var lon, lat;
+  for (lon = -180; lon <= 180; lon += 30){
+    ctx.strokeStyle = "rgba(255,255,255,.10)";
+    ctx.beginPath(); var x = (lon + 180) / 360 * W; ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+  for (lat = -90; lat <= 90; lat += 30){
+    ctx.strokeStyle = lat === 0 ? "rgba(255,255,255,.28)" : "rgba(255,255,255,.10)";
+    ctx.beginPath(); var y = (90 - lat) / 180 * H; ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+  if (coast && coast.features){
+    ctx.fillStyle = "#6b9b5a";
+    ctx.strokeStyle = "#a9d49a";
+    ctx.lineWidth = 1 * dpr;
+    coast.features.forEach(function(f){
+      var g = f.geometry; if (!g) return;
+      var polys = g.type === "Polygon" ? [g.coordinates] : (g.type === "MultiPolygon" ? g.coordinates : []);
+      polys.forEach(function(poly){
+        ctx.beginPath();
+        poly.forEach(function(r){ ring(ctx, r, W, H); });
+        ctx.fill("evenodd");
+        ctx.stroke();
+      });
+    });
+  }
+  if (pt){
+    var px = (pt[0] + 180) / 360 * W, py = (90 - pt[1]) / 180 * H;
+    ctx.beginPath(); ctx.arc(px, py, 9 * dpr, 0, 6.2832);
+    ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 2 * dpr; ctx.stroke();
+    ctx.beginPath(); ctx.arc(px, py, 4 * dpr, 0, 6.2832);
+    ctx.fillStyle = "#ff4d4d"; ctx.fill();
+  }
+  if (EVPT && EVPT.t === last.t){
+    var ex = (EVPT.p[0] + 180) / 360 * W, ey = (90 - EVPT.p[1]) / 180 * H;
+    ctx.beginPath(); ctx.arc(ex, ey, 14 * dpr, 0, 6.2832); ctx.fillStyle = "rgba(255,140,50,.28)"; ctx.fill();
+    ctx.beginPath(); ctx.arc(ex, ey, 7 * dpr, 0, 6.2832); ctx.fillStyle = "#ff9a3c"; ctx.fill();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 2 * dpr; ctx.stroke();
+    ctx.font = "bold " + (11 * dpr) + "px system-ui,sans-serif";
+    ctx.textAlign = ex > W * 0.62 ? "right" : "left";
+    var lx = ex + (ex > W * 0.62 ? -12 : 12) * dpr, ly = ey + 4 * dpr;
+    ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.strokeText(EVPT.n, lx, ly);
+    ctx.fillStyle = "#fff"; ctx.fillText(EVPT.n, lx, ly);
+    ctx.textAlign = "left";
+  }
+}
+
+function getJSON(url){
+  return fetch(url).then(function(r){
+    if (!r.ok) throw new Error("server " + r.status);
+    return r.json();
+  });
+}
+
+/* ---------- offline storage (saved inside the phone's browser) ---------- */
+var STORE = "moving-earth-data-v1";
+var FAKE = "https://offline.local/";
+var hasCaches = ("caches" in window);
+var saved = {};      // ages (in Ma) whose map is saved on the phone
+var nearNote = null; // set when an older saved map is shown instead
+
+function saveData(key, obj){
+  if (!hasCaches) return Promise.resolve();
+  return caches.open(STORE).then(function(c){
+    return c.put(FAKE + key, new Response(JSON.stringify(obj)));
+  }).catch(function(){});
+}
+
+function readData(key){
+  if (!hasCaches) return Promise.resolve(null);
+  return caches.open(STORE).then(function(c){ return c.match(FAKE + key); })
+    .then(function(r){ return r ? r.json() : null; })
+    .catch(function(){ return null; });
+}
+
+function nearestSaved(t){
+  var best = null, bd = 1e9;
+  Object.keys(saved).forEach(function(k){
+    var d = Math.abs(+k - t);
+    if (d < bd){ bd = d; best = +k; }
+  });
+  return best;
+}
+
+var PERS = null, WAS_FULL = 0, BUSY = false;
+
+function allTimes(){
+  var times = [], t;
+  for (t = 0; t <= 540; t += 5) times.push(t);
+  EXT.forEach(function(e){ if (times.indexOf(e.age) < 0) times.push(e.age); });
+  times.sort(function(a, b){ return a - b; });
+  return times;
+}
+
+function updateOfflineLabel(){
+  var n = Object.keys(saved).length, total = allTimes().length;
+  var el = document.getElementById("dlstat");
+  if (!hasCaches){ el.textContent = "Offline saving is not supported in this browser."; return; }
+  if (BUSY) return;
+  var s = n >= total - 2 ? "✅ Offline ready (" + n + " maps saved)" : (n ? n + " of " + total + " maps saved" : "Nothing saved yet");
+  if (WAS_FULL && n < total - 2) s = "⚠️ Your phone cleared some saved maps. " + s;
+  if (PERS === true) s += " · 🔒 protected";
+  else if (PERS === false) s += " · not protected: install the app to protect it";
+  el.textContent = s;
+}
+
+function refreshSaved(){
+  if (!hasCaches) { updateOfflineLabel(); return Promise.resolve(); }
+  return caches.open(STORE).then(function(c){ return c.keys(); }).then(function(keys){
+    saved = {};
+    keys.forEach(function(k){
+      var m = k.url.match(/\/coast\/(\d+)$/);
+      if (m) saved[m[1]] = true;
+    });
+    updateOfflineLabel();
+  }).catch(function(){ updateOfflineLabel(); });
+}
+
+function fetchCoast(t){
+  var u1 = BASE + "/reconstruct/coastlines/?time=" + t + "&model=" + MODEL;
+  var u2 = BASE + "/reconstruct/coastlines/?time=" + t;
+  return getJSON(u1).catch(function(){ return getJSON(u2); });
+}
+
+function loadCoast(t){
+  if (cache["c" + t]) return Promise.resolve(cache["c" + t]);
+  return readData("coast/" + t).then(function(d){
+    if (d){ cache["c" + t] = d; return d; }
+    return fetchCoast(t).then(function(j){
+      cache["c" + t] = j;
+      saveData("coast/" + t, j).then(function(){ saved[t] = true; updateOfflineLabel(); });
+      return j;
+    }).catch(function(err){
+      var n = nearestSaved(t);
+      if (n === null) throw err;
+      return readData("coast/" + n).then(function(d2){
+        if (!d2) throw err;
+        nearNote = n;
+        return d2;
+      });
+    });
+  });
+}
+
+function downloadAll(){
+  var btn = document.getElementById("dl");
+  var stat = document.getElementById("dlstat");
+  if (BUSY) return;
+  var times = allTimes();
+  var i = 0, failed = 0;
+  BUSY = true;
+  btn.disabled = true;
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(function(g){ PERS = g; }).catch(function(){});
+  function next(){
+    if (i >= times.length){
+      BUSY = false;
+      btn.disabled = false;
+      refreshSaved().then(function(){
+        if (failed) stat.textContent = "Done, but " + failed + " maps failed. Tap again to retry.";
+        else if (Object.keys(saved).length >= times.length - 2){
+          try { WAS_FULL = Date.now(); localStorage.setItem("me_full", String(WAS_FULL)); } catch (e) {}
+          updateOfflineLabel();
+          evPrefetch();
+        }
+      });
+      return;
+    }
+    var a = times[i++];
+    stat.textContent = "Saving " + i + " of " + times.length + "… keep this page open";
+    var job;
+    if (saved[a]) {
+      job = Promise.resolve();
+    } else {
+      job = fetchCoast(a).then(function(j){
+        return saveData("coast/" + a, j).then(function(){ saved[a] = true; });
+      }).then(function(){
+        if (a === 0) return;
+        return fetchPoint(a).then(function(p){ return saveData("pt/" + a, { p: p }); }).catch(function(){});
+      });
+    }
+    job.catch(function(){ failed++; }).then(next);
+  }
+  next();
+}
+
+function firstPoint(j){
+  if (!j) return null;
+  if (j.coordinates) return Array.isArray(j.coordinates[0]) ? j.coordinates[0] : j.coordinates;
+  if (j.geometry) return firstPoint(j.geometry);
+  if (j.features && j.features[0]) return firstPoint(j.features[0]);
+  return null;
+}
+
+function fetchPoint(t){
+  var u = BASE + "/reconstruct/reconstruct_points/?lons=" + HOME.lon + "&lats=" + HOME.lat + "&time=" + t + "&model=" + MODEL;
+  return getJSON(u).then(function(j){ return firstPoint(j); });
+}
+
+function loadPoint(t){
+  if (t === 0) return Promise.resolve([HOME.lon, HOME.lat]);
+  if (cache["p" + t]) return Promise.resolve(cache["p" + t]);
+  return readData("pt/" + t).then(function(d){
+    if (d && d.p){ cache["p" + t] = d.p; return d.p; }
+    return fetchPoint(t).then(function(p){
+      cache["p" + t] = p;
+      saveData("pt/" + t, { p: p });
+      return p;
+    });
+  });
+}
+
+function setStatus(s){ document.getElementById("status").textContent = s; }
+
+function li(arr){ return "<ul>" + arr.map(function(x){ return "<li>" + x + "</li>"; }).join("") + "</ul>"; }
+
+function periodFor(t){
+  for (var i = 0; i < PERIODS.length; i++){
+    if (t >= PERIODS[i].end && t < PERIODS[i].start) return PERIODS[i];
+  }
+  return PERIODS[PERIODS.length - 1];
+}
+
+function showInfo(t){
+  var p = periodFor(t);
+  document.getElementById("age").textContent = t === 0 ? "Today" : t + " million years ago";
+  document.getElementById("period").textContent = p.n + " period (" + p.start + " to " + p.end + " million years ago)";
+
+  var html = "";
+  html += '<div class="card"><h2>The Earth then</h2><p>' + p.earth + "</p></div>";
+  html += '<div class="card"><h2>🦖 Animals</h2>' + li(p.animals) + "</div>";
+  html += '<div class="card"><h2>🌿 Plants</h2>' + li(p.plants) + "</div>";
+
+  var here = EXT.filter(function(e){ return e.period === p.n; });
+  if (here.length){
+    html += '<div class="card"><h2>☄️ Mass extinction in this period</h2>';
+    here.forEach(function(e){
+      html += '<div class="ext"><b>' + e.name + "</b> (about " + e.age + " million years ago)<br>Lost: " + e.loss + ".<br>" + e.cause + "</div>";
+    });
+    html += "</div>";
+  }
+  document.getElementById("info").innerHTML = html;
+
+  var near = EXT.filter(function(e){ return Math.abs(e.age - t) <= 4; })[0];
+  var al = document.getElementById("alert");
+  if (near){
+    al.style.display = "block";
+    al.innerHTML = "⚠️ <b>" + near.name + "</b> is happening around now: " + near.loss + " lost.";
+  } else {
+    al.style.display = "none";
+  }
+}
+
+function showHome(pt, t){
+  var el = document.getElementById("home");
+  if (!pt){ el.textContent = ""; return; }
+  var lat = pt[1], lon = pt[0];
+  var ns = lat >= 0 ? "N" : "S";
+  var ew = lon >= 0 ? "E" : "W";
+  var lead = t === 0 ? "Sri Lanka today" : "The ground under today's Sri Lanka was then";
+  el.textContent = "🔴 " + lead + ": " + Math.abs(lat).toFixed(0) + "°" + ns + ", " + Math.abs(lon).toFixed(0) + "°" + ew;
+}
+
+function render(t){
+  var my = ++token;
+  setStatus("Loading ancient Earth…");
+  nearNote = null;
+  return loadCoast(t).then(function(coast){
+    var pt_t = (nearNote !== null) ? nearNote : t;
+    return loadPoint(pt_t).catch(function(){ return null; }).then(function(pt){ return [coast, pt]; });
+  }).then(function(res){
+    if (my !== token) return;
+    last.coast = res[0]; last.pt = res[1]; last.t = t;
+    draw(res[0], res[1]);
+    showHome(res[1], t);
+    setStatus(nearNote !== null ? "Offline: showing nearest saved map (" + nearNote + " Ma)" : "");
+  }).catch(function(e){
+    if (my !== token) return;
+    draw(null, null);
+    setStatus("Could not load the map (" + e.message + "). Check your internet.");
+  });
+}
+
+function onSlide(){
+  var t = +slider.value;
+  showInfo(t);
+  clearTimeout(timer);
+  timer = setTimeout(function(){ render(t); }, 250);
+}
+
+function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+
+function playLoop(){
+  if (!playing) return;
+  var t = +slider.value + 5;
+  if (t > 540) t = 0;
+  slider.value = t;
+  showInfo(t);
+  render(t).then(function(){ return sleep(300); }).then(playLoop);
+}
+
+document.getElementById("play").addEventListener("click", function(){
+  playing = !playing;
+  this.textContent = playing ? "❚❚" : "▶";
+  if (playing) playLoop();
+});
+
+slider.addEventListener("input", function(){
+  if (playing){ playing = false; document.getElementById("play").textContent = "▶"; }
+  onSlide();
+});
+
+EXT.forEach(function(e){
+  var b = document.createElement("button");
+  b.className = "chip";
+  b.textContent = e.age + " Ma";
+  b.addEventListener("click", function(){
+    playing = false; document.getElementById("play").textContent = "▶";
+    slider.value = e.age; onSlide();
+  });
+  document.getElementById("chips").appendChild(b);
+});
+
+window.addEventListener("resize", function(){
+  sizeCanvas(); draw(last.coast, last.pt);
+});
+
+document.getElementById("dl").addEventListener("click", downloadAll);
+
+if ("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js").catch(function(){});
+}
+
+var startAge = 0;
+try {
+  var am = location.search.match(/[?&]age=(\d+)/);
+  if (am) startAge = Math.min(540, +am[1]);
+} catch (e) {}
+slider.value = startAge;
+
+var EV_BP = {"chordate": ["Chordate body plan", "A stiff rod (notochord) along the back, a hollow nerve cord above it, slits in the throat and a muscular tail behind the gut."], "vertebrate": ["Vertebrate body plan", "A head with a skull-like braincase, paired eyes and gills held on arches, with a backbone of cartilage or bone around the nerve cord."], "armoured": ["Armoured jawless fish body plan", "A bony shield over the head and body, a mouth with no jaws, and a tail that drives the animal along the bottom."], "gnathostome": ["Jawed vertebrate body plan", "Jaws built from the front gill arches, paired fins at shoulder and hip, and a bigger brain."], "placoderm": ["Armoured jawed fish body plan", "Bony plates over the head and front of the trunk, joined by a neck joint, with bony blades in the jaws."], "acanth": ["Spiny shark body plan", "A small streamlined body with tiny scales and a sharp spine in front of each fin."], "shark": ["Cartilaginous fish body plan", "A skeleton of cartilage, tooth-like scales, replaceable teeth and internal fertilisation."], "bony": ["Bony fish body plan", "A skeleton of true bone, a gill cover (operculum) and lungs or a swim bladder."], "rayfin": ["Ray-finned fish body plan", "Fins held up by thin bony rays, and a swim bladder for buoyancy."], "lobefin": ["Lobe-finned fish body plan", "Fleshy fins with a central bone axis and muscles, like a simple limb."], "tetrapodomorph": ["Fish-with-limbs (tetrapodomorph) body plan", "A flat head, a neck joint and strong fins that contain limb bones: one, two, then many."], "tetrapod": ["Tetrapod body plan", "Four limbs with fingers and toes, a neck, strong ribs and lungs for breathing air."], "amphibian": ["Amphibian body plan", "Thin moist skin, eggs laid in water, a larva stage and a change (metamorphosis) into an adult."], "amniote": ["Amniote body plan", "An egg with membranes that can survive on land, waterproof skin and stronger ribs for breathing."], "synapsid": ["Synapsid body plan", "One opening behind each eye in the skull for jaw muscles, and teeth of different shapes."], "therapsid": ["Therapsid body plan", "Limbs held more under the body, big canine teeth and a larger skull opening."], "cynodont": ["Cynodont body plan", "A bony palate between nose and mouth, strong jaw muscles and signs of whiskers, fur and warm blood."], "mammaliaform": ["Mammaliaform body plan", "A tiny, fur-covered, probably warm-blooded animal with a bigger brain and teeth replaced only once."], "mammal": ["Mammal body plan", "Hair, milk, three tiny middle-ear bones, a jaw of one bone (the dentary), a large brain and warm blood."], "monotreme": ["Egg-laying mammal body plan", "Hair and milk, but eggs with soft shells; a bill (platypus) or spines (echidna)."], "marsupial": ["Marsupial body plan", "A short pregnancy; tiny young that finish growing in a pouch."], "placental": ["Placental mammal body plan", "A placenta that feeds the baby inside the mother during a long pregnancy."], "ungulate": ["Hoofed mammal body plan", "Long legs ending in hooves and teeth for grinding plants."], "whale": ["Whale body plan", "Flippers instead of front legs, a tail fluke, a blowhole on top and no visible hind legs."], "primate": ["Primate body plan", "Grasping hands and feet, forward-facing eyes with depth vision and a large brain."], "hominin": ["Hominin body plan", "An upright body that walks on two legs, a bowl-shaped pelvis, long legs and a growing brain."], "sauropsid": ["Reptile (sauropsid) body plan", "Scaly skin, a land egg and a skull built for strong, fast jaws."], "diapsid": ["Diapsid body plan", "Two openings behind each eye in the skull, giving light, fast, flexible bodies."], "lepidosaur": ["Lizard-and-snake body plan", "Scaly skin shed in pieces and a crosswise opening for the cloaca."], "archosaur": ["Archosaur body plan", "Teeth in sockets, an extra opening in front of the eye and strong, upright-moving hips."], "croc": ["Crocodile-line body plan", "A long snout, bony armour plates and a four-chambered heart."], "dinosaur": ["Dinosaur body plan", "Legs held straight under the body, an open hip socket and a long tail for balance."], "theropod": ["Theropod body plan", "Two legs, hollow bones, three main fingers on each hand and sharp teeth."], "sauropod": ["Sauropod body plan", "A huge barrel body, a long neck and tail and pillar-like legs."], "ornithischian": ["Bird-hipped dinosaur body plan", "A backward-pointing hip bone and a toothless beak at the front of the jaws."], "bird": ["Bird body plan", "Feathers, wings, a wishbone, a beak and light, hollow bones."], "pterosaur": ["Pterosaur body plan", "A wing of skin held out by one hugely long finger."], "turtle": ["Turtle body plan", "A shell made from the ribs and backbone, and a beak instead of teeth."], "marine": ["Marine reptile body plan", "A streamlined body with paddles or flippers, built for swimming and breathing air."]};
+var EV_DATA = [["chor",null,"Early chordates (inferred ancestors)",540,"This is a simplified, evidence-based overview of chordate and vertebrate evolution. Parent-child links usually indicate membership in an inferred clade or evolutionary grade, not that one named fossil species directly gave rise to the next. Many fossils are extinct side branches, and some relationships remain unresolved; uncertainty is stated where it matters.",{"b":"chordate","i":1}],["cath","chor","Cathaymyrus",518,"A tiny, lancelet-like chordate of uncertain relationships, from Chengjiang, China. Not a vertebrate. Shown for context, not as an ancestor.",{"l":[24.7,102.7],"s":1}],["pika","chor","Pikaia",508,"A Burgess Shale stem-group chordate with a notochord and zig-zag muscle blocks. Not a vertebrate, and no known descendants.",{"l":[51.4,-116.5],"s":1}],["vanc","chor","Common ancestor of vertebrates (inferred)",525,"The last common ancestor of all vertebrates is inferred from living and fossil evidence; no fossil of that exact ancestral population is known. Early vertebrate fossils are sampled relatives, not a proven chain of direct ancestors.",{"b":"vertebrate","i":1}],["haik","vanc","Haikouichthys",518,"An early vertebrate candidate: a small, fish-like animal with a head, eyes and gills, from Chengjiang, China. It is a relative of the first vertebrates, not shown as the ancestor of later ones.",{"l":[24.9,102.6],"s":1}],["myll","vanc","Myllokunmingia",518,"A small, fish-like animal from Chengjiang, also an early vertebrate candidate. Its exact relationship to Haikouichthys is debated.",{"l":[24.7,102.7],"s":1}],["meta","vanc","Metaspriggina",506,"A Burgess Shale vertebrate with big paired eyes and clear gill arches. No known descendants.",{"l":[51.4,-116.5],"s":1}],["cono","a_uncjaw","Conodonts",505,"Conodonts were eel-like vertebrates known mainly from microscopic tooth-like elements. Their exact position among early vertebrates is debated, so they are shown as an unresolved early branch rather than assigned confidently to a jawless or jawed group.",{"x":201,"xc":"End-Triassic extinction"}],["aran","a_aran","Arandaspis",470,"Arandaspis was an Ordovician armoured jawless vertebrate from Australia. It is an early stem-gnathostome-grade fossil, not a proven ancestor of later jawed fishes.",{"b":"armoured","l":[-23.7,133.9],"s":1}],["sacc","a_aran","Sacabambaspis",460,"Sacabambaspis was an armoured jawless vertebrate from the Ordovician of Bolivia. It is grouped with arandaspid-grade relatives, not shown as a descendant of Arandaspis.",{"l":[-17.4,-66.0],"s":1}],["astr","a_stemg","Astraspis",455,"Astraspis was an armoured jawless vertebrate known from Ordovician rocks of North America. Its placement is among early stem-gnathostome-grade vertebrates.",{"l":[38.4,-105.2],"s":1}],["thel","a_stemg","Thelodonts (Thelodus)",430,"Thelodonts were diverse jawless vertebrates covered in small scales. Their exact position is unstable across phylogenetic analyses, so they are shown in the broad stem-gnathostome grade.",{"x":359,"xc":"Late Devonian extinction"}],["gale","a_stemg","Galeaspids (such as Eugaleaspis)",430,"Galeaspids were armoured jawless vertebrates, especially diverse in Silurian–Devonian Asia. They are commonly recovered among stem gnathostomes, but their precise branching order is uncertain.",{"x":359,"xc":"Late Devonian extinction"}],["anas","a_uncjaw","Anaspids (Jamoytius)",430,"Anaspids were slender jawless vertebrates. Their position is debated; some analyses place them near the cyclostome stem, while others recover different relationships. They are deliberately shown as unresolved.",{"x":359,"xc":"Late Devonian extinction"}],["pter","a_stemg","Heterostracans (Pteraspis)",410,"Heterostracans were armoured jawless vertebrates, many with distinctive head shields. Recent phylogenetic analyses often place pteraspidomorphs near the base of the gnathostome total group.",{"x":359,"xc":"Late Devonian extinction"}],["atel","a_osteo","Ateleaspis",430,"Ateleaspis is an osteostracan, a jawless vertebrate group commonly recovered close to the gnathostome stem. It is not a demonstrated ancestor of jawed vertebrates.",{"s":1}],["ceph","a_osteo","Cephalaspis",400,"Cephalaspis is an osteostracan with a broad head shield and sensory structures. It is a member of an extinct side branch, not a direct ancestor of living vertebrates.",{"x":359,"xc":"Late Devonian extinction"}],["ente","a_placo","Entelognathus",419,"Entelognathus is a Silurian placoderm with marginal jaw bones resembling those of osteichthyans. It is an important stem-gnathostome fossil, but it is not the ancestor of all placoderms or bony fishes.",{"b":"placoderm","l":[25.5,103.8],"s":1}],["cocc","a_placo","Coccosteus",385,"Coccosteus was an arthrodire placoderm. Placoderms are often recovered as a paraphyletic grade on the gnathostome stem, so this fossil is not nested as a descendant of Entelognathus.",{"l":[57.5,-3.5],"x":359,"xc":"Late Devonian (Hangenberg) extinction"}],["both","a_placo","Bothriolepis",385,"Bothriolepis was an antiarch placoderm with jointed pectoral appendages. It represents an early-diverging branch among placoderm-grade stem gnathostomes.",{"x":359,"xc":"Late Devonian (Hangenberg) extinction"}],["mate","a_placo","Materpiscis",380,"Materpiscis was a ptyctodont placoderm from the Gogo Formation of Australia. An embryo preserved with the adult provides evidence of internal fertilisation and live birth in this fossil fish.",{"l":[-18.1,125.9],"x":359,"xc":"Late Devonian (Hangenberg) extinction"}],["tita","a_placo","Titanichthys",365,"Titanichthys was a giant filter-feeding arthrodire placoderm. It is an extinct branch of the placoderm grade, not a direct descendant of the other placoderms shown.",{"x":359,"xc":"Late Devonian (Hangenberg) extinction"}],["dunk","a_placo","Dunkleosteus",365,"Dunkleosteus was a large arthrodire placoderm predator with sharp bony jaw plates. It belongs to the diverse placoderm-grade stem gnathostomes.",{"l":[41.5,-81.7],"x":359,"xc":"Late Devonian (Hangenberg) extinction"}],["cyc","vanc","Cyclostomata: common ancestor of living lampreys and hagfishes (inferred)",500,"Living lampreys and hagfishes are generally recovered together as Cyclostomata. Their common ancestor is inferred from living taxa; the fossil record does not identify that exact ancestor.",{"i":1}],["lamp","a_lamp","Priscomyzon",360,"The oldest known lamprey, from South Africa. A fossil relative of living lampreys with a round, sucking mouth; not shown as their direct ancestor.",{"l":[-33.3,26.5],"s":1}],["lamL","a_lamp","Living lampreys",0,"Jawless fish that still live today. Some adults suck the blood of other fish.",{"v":1}],["hagf","a_hag","Myxinikela",310,"A fossil hagfish from Mazon Creek, Illinois. A relative of living hagfish, not shown as their direct ancestor. Hagfish have a skull but no jaws and no true backbone.",{"l":[41.3,-88.3],"s":1}],["hagL","a_hag","Living hagfish",0,"Slime-producing scavengers of the deep sea. Their skeleton is cartilage.",{"v":1}],["ganc","vanc","Crown Gnathostomata: common ancestor of living jawed vertebrates (inferred)",450,"This is the inferred crown-group ancestor of living jawed vertebrates, not the first jawed fish ever to evolve. Placoderm-grade and other stem gnathostomes branch outside this crown node. The first jawed vertebrates appeared before many of the familiar Devonian fossils shown here.",{"b":"gnathostome","i":1}],["clim","a_chond","Climatius",415,"Climatius is a traditional 'acanthodian' or spiny shark. Acanthodians are not a natural single clade in many modern analyses; many are placed on the chondrichthyan stem.",{"b":"acanth","s":1}],["acan","a_chond","Acanthodes",300,"Acanthodes is a late-surviving acanthodian-grade fish. Traditional acanthodians are generally treated as a paraphyletic assemblage, often on the chondrichthyan stem, rather than a separate basal jawed-fish branch.",{"x":252,"xc":"End-Permian extinction (approximate)"}],["a_chond","ganc","Total-group Chondrichthyes (stem + crown; inferred)",440,"This grouping includes stem cartilaginous-fish relatives and crown Chondrichthyes. Early forms such as Doliodus and acanthodian-grade fishes are not forced into the crown group.",{"b":"shark","i":1}],["doli","a_chond","Doliodus",400,"Doliodus is an early shark-like chondrichthyan with fin spines and teeth. It is a stem chondrichthyan relative, not an ancestor of every later shark.",{"b":"shark","l":[48.0,-66.7],"s":1}],["clad","a_elasmstem","Cladoselache",370,"Cladoselache is an early shark-like elasmobranch from the Devonian. It represents an extinct branch; it is not the proven ancestor of modern sharks.",{"l":[41.5,-81.7],"x":359,"xc":"Late Devonian extinction"}],["stet","a_elasmstem","Stethacanthus",340,"Stethacanthus was an unusual Paleozoic shark with a distinctive dorsal structure. It is a side branch among early elasmobranch-grade sharks.",{"l":[55.9,-4.3],"s":1}],["xena","a_elasmstem","Xenacanthus",300,"Xenacanthus was a freshwater-dwelling xenacanthiform shark relative. It represents a specialised extinct branch, not a direct ancestor of modern sharks.",{"x":201,"xc":"Late Triassic (cause uncertain)"}],["heli","a_holo","Helicoprion",290,"Helicoprion was a Permian–Triassic eugeneodontiform chondrichthyan, commonly placed on the holocephalian side of the cartilaginous-fish tree. It is not an ancestor of modern sharks.",{"l":[42.8,-111.6],"x":250,"xc":"Lost soon after the end-Permian extinction"}],["hybo","a_elasmstem","Hybodus",250,"Hybodus was a Mesozoic hybodont shark, part of an extinct chondrichthyan branch. It is not a direct ancestor of modern sharks.",{"x":66,"xc":"End-Cretaceous extinction (the hybodont group)"}],["chim","a_holo","Early chimaeras (Helodus)",320,"Helodus-like early chimaeriform fossils are generally placed among holocephalian or holocephalian-stem relatives. Their exact relationships are uncertain.",{"s":1}],["ratL","a_holo","Living ratfish (chimaeras)",0,"Deep-sea cartilaginous fish, also called ghost sharks.",{"v":1}],["a_shark","a_chondc","Elasmobranchii: common ancestor of sharks and rays (inferred)",410,"Elasmobranchii includes sharks, rays and skates. Early shark-like fossils are represented as side branches; the diagram does not claim a direct ancestor sequence.",{"i":1}],["syne","a_sel","Early modern sharks (Synechodus)",200,"Synechodus is an extinct neoselachian shark. It is shown as an early shark branch, not as the ancestor of rays or of all modern sharks.",{"s":1}],["rays","a_bato","Spathobatis",155,"Spathobatis is an extinct ray relative. It belongs to the batoid branch and is not established as the direct ancestor of living rays and skates.",{"l":[48.9,11.0],"s":1}],["rayL","a_bato","Living rays and skates",0,"Flat cartilaginous fish, from stingrays to the giant manta.",{"v":1}],["cret","a_lamn","Cretalamna",105,"Cretalamna was an extinct lamniform shark. It is related to other lamniforms, but it is not presented as a proven direct ancestor of Otodus megalodon or the great white shark.",{"s":1}],["mega","a_lamn","Otodus megalodon",23,"Otodus megalodon was a giant extinct otodontid shark. It is not a direct ancestor of the great white shark; both are separate branches of lamniform sharks.",{"l":[38.4,-76.5],"x":3.6,"xc":"Cooling oceans and fewer large prey"}],["wgs","a_lamn","Great white shark",5,"The great white shark is a living lamniform shark in the family Lamnidae. It is not descended from Otodus megalodon.",{"v":1}],["a_bony","ganc","Osteichthyes: common ancestor of bony vertebrates (inferred)",435,"Osteichthyes divides into Actinopterygii (ray-finned fishes) and Sarcopterygii (lobe-finned vertebrates, including tetrapods).",{"b":"bony","i":1}],["guiy","a_lobe","Guiyu oneiros",425,"Guiyu oneiros is an early osteichthyan commonly recovered near the base of the sarcopterygian lineage. Its exact placement has varied among phylogenetic analyses; it is not a direct ancestor of Cheirolepis.",{"b":"bony","l":[25.5,103.8],"s":1}],["a_ray","a_bony","Actinopterygii: ray-finned fishes (inferred)",425,"Ray-finned fishes form the other major living osteichthyan branch. Early fossil actinopterygians are shown as side branches rather than as proven ancestors of living groups.",{"b":"rayfin","i":1}],["chei","a_stemray","Cheirolepis",390,"Cheirolepis is an early ray-finned fish, commonly placed near the base of Actinopterygii. It is an extinct side branch, not the ancestor of all living ray-finned fishes.",{"b":"rayfin","l":[57.5,-3.5],"s":1}],["moyt","a_stemray","Moythomasia",380,"Moythomasia is an early ray-finned fish. It is shown as a separate early actinopterygian branch, not as a descendant of Cheirolepis.",{"l":[-18.1,125.9],"s":1}],["pala","a_stemray","Palaeoniscum",260,"Palaeoniscum is a Permian ray-finned fish. It is not the ancestor of sturgeons or teleosts; those lineages are shown as separate actinopterygian branches.",{"l":[51.6,11.5],"s":1}],["stur","a_chondro","Living sturgeons",0,"Living sturgeons are acipenseriform ray-finned fishes. They belong to an early-diverging actinopterygian branch, not a lineage descended from Palaeoniscum.",{"v":1}],["sauri","a_neop","Saurichthys",251,"Saurichthys was a Triassic neopterygian fish with an elongated body. It is a specialised extinct branch, not an ancestor of teleosts.",{"x":180,"xc":"Early Jurassic (cause uncertain)"}],["dape","a_neop","Dapedium",200,"Dapedium was a Mesozoic neopterygian fish. It is not the ancestor of Leedsichthys or of modern teleosts.",{"l":[50.7,-2.9],"s":1}],["leed","a_pachy","Leedsichthys",165,"Leedsichthys was a gigantic Jurassic pachycormiform filter-feeding fish, a stem-teleost relative. It was not descended from Dapedium and is not a direct ancestor of living teleosts.",{"l":[52.5,-0.3],"x":155,"xc":"Late Jurassic (cause uncertain)"}],["a_tel","a_neop","Common ancestor of teleost fishes (inferred)",220,"The ancestor of the teleosts, the group of salmon, tuna, cod and most living fish. Not a known fossil.",{"i":1}],["lept","a_tel","Leptolepis (early teleost)",180,"Leptolepis is an early teleost fish. It documents early teleost evolution but is not the direct ancestor of all modern teleosts.",{"l":[48.6,9.5],"s":1}],["xiph","a_tel","Xiphactinus",90,"A 5-metre fish with fang-like teeth. One famous fossil has a smaller fish still inside its stomach.",{"l":[38.9,-100.0],"x":66,"xc":"End-Cretaceous extinction"}],["bolc","a_tel","Eocene fishes of Bolca",50,"More than 250 kinds of fish, including early relatives of eels, angelfish and tuna, from a lagoon in Italy.",{"l":[45.6,11.2],"s":1}],["telL","a_tel","Living teleosts",0,"About 30,000 species: salmon, tuna, cod, goldfish and nearly all the fish you know.",{"v":1}],["a_lobe","a_bony","Sarcopterygii: lobe-finned vertebrates (inferred)",430,"Sarcopterygians include lungfish, coelacanths and tetrapodomorphs. Guiyu is often recovered near the base of the sarcopterygian lineage; its exact position has varied among analyses.",{"b":"lobefin","i":1}],["psar","a_lobe","Psarolepis",410,"Psarolepis is an early osteichthyan with a debated position near the base of the sarcopterygian lineage. It is shown as an early branch, not a proven ancestor of tetrapods.",{"b":"lobefin","l":[25.5,103.8],"s":1}],["onyc","a_lobe","Onychodus",400,"Onychodus was a predatory Devonian sarcopterygian. It is an extinct side branch, not an ancestor of tetrapods.",{"x":359,"xc":"Late Devonian extinction"}],["holo","a_lobe","Holoptychius",380,"Holoptychius was a Devonian sarcopterygian fish. It is a side branch within lobe-finned vertebrates, not a direct ancestor of tetrapods.",{"x":359,"xc":"Late Devonian extinction"}],["dipn","a_dip","Dipnorhynchus",410,"Dipnorhynchus is an early lungfish relative. It represents an extinct branch of the lungfish lineage, not a proven ancestor of living lungfish.",{"l":[-35.0,148.0],"s":1}],["gnat","a_dip","Gnathorhiza",300,"Gnathorhiza is a fossil lungfish known from burrowing forms. It is an extinct relative, not a direct ancestor of living lungfish.",{"l":[33.0,-99.0],"s":1}],["lunL","a_dip","Living lungfish",0,"Three living groups in Australia, Africa and South America. They can breathe air.",{"v":1}],["diplo","a_coel","Diplocercides",385,"Diplocercides is an extinct coelacanth relative. It is not a direct ancestor of Latimeria.",{"s":1}],["maws","a_coel","Mawsonia",130,"Mawsonia was a large extinct coelacanth. It is a separate branch from the lineage represented today by Latimeria.",{"l":[-12.0,-38.5],"x":95,"xc":"Cretaceous (cause unclear)"}],["lati","a_coel","Latimeria (living coelacanth)",0,"A 'living fossil' found alive in 1938. There are no known fossils of its line since the Cretaceous.",{"v":1}],["a_tmo","a_lobe","Tetrapodomorpha: common ancestor of tetrapod-line sarcopterygians (inferred)",405,"Tetrapodomorpha includes fish-like relatives close to tetrapods and the tetrapod stem. The fossils shown are branching relatives, not a proven ladder from one named species to the next.",{"b":"tetrapodomorph","i":1}],["osteo","a_tmo","Osteolepis",395,"Osteolepis was a Devonian tetrapodomorph fish. It is one of several fish-like relatives near the tetrapod stem, not a proven direct ancestor of tetrapods.",{"b":"tetrapodomorph","l":[57.7,-3.5],"s":1}],["rhiz","a_tmo","Hyneria",365,"Hyneria was a large predatory tetrapodomorph fish. It is an extinct side branch, not a direct ancestor of limbed vertebrates.",{"l":[41.3,-77.0],"s":1}],["eust","a_tmo","Eusthenopteron",385,"Eusthenopteron was a lobe-finned tetrapodomorph with limb-like internal fin bones. It is a close relative of the tetrapod stem, not a proven direct ancestor of Tiktaalik or tetrapods.",{"l":[48.1,-66.4],"s":1}],["pand","a_elpi","Panderichthys",380,"Panderichthys was a flattened, shallow-water elpistostegalian. It is a close stem-tetrapod relative, not a proven direct ancestor of Tiktaalik.",{"l":[57.1,25.3],"s":1}],["elpi","a_elpi","Elpistostege",380,"Elpistostege is an elpistostegalian with digits identified in its pectoral fin skeleton. It is a close stem-tetrapod relative, not a proven direct ancestor of tetrapods.",{"l":[48.1,-66.4],"s":1}],["tikt","a_elpi","Tiktaalik",375,"Tiktaalik is a Devonian elpistostegalian with a mobile neck and robust fin skeleton. It illustrates a mosaic of fish and tetrapod traits but is not established as a direct ancestor of later tetrapods.",{"l":[77.0,-86.5],"s":1}],["elgi","a_tetstem","Elginerpeton",375,"Elginerpeton is an early Devonian stem tetrapod known from fragmentary remains. Its exact position is uncertain.",{"l":[57.5,-3.3],"s":1}],["vent","a_tetstem","Ventastega",365,"Ventastega is a Devonian stem tetrapod showing a mixture of fish-like and tetrapod features. It is not a proven ancestor of Acanthostega or Ichthyostega.",{"b":"tetrapod","l":[56.5,22.5],"s":1}],["acth","a_tetstem","Acanthostega",365,"Acanthostega was an aquatic Devonian stem tetrapod with digits. Its limbs were not adapted for ordinary terrestrial walking.",{"l":[72.0,-24.0],"s":1}],["ichth","a_tetstem","Ichthyostega",365,"Ichthyostega was a Devonian stem tetrapod with robust limbs and a tail fin. It is not a proven direct descendant of Acanthostega.",{"l":[72.5,-24.5],"s":1}],["tule","a_tetstem","Tulerpeton",365,"Tulerpeton is a Devonian stem tetrapod with digits and limb bones suited to more effective support. Its precise ecology and relationships remain under study.",{"l":[54.2,37.6],"s":1}],["pede","a_tetstem","Pederpes",350,"Pederpes is an early Carboniferous stem tetrapod with limbs capable of supporting the body on land. It is not a proven ancestor of later amphibians or amniotes.",{"l":[55.9,-4.6],"s":1}],["what","a_tetstem","Whatcheeria",335,"Whatcheeria is an early Carboniferous stem tetrapod with robust limbs. It represents an extinct branch of early tetrapod diversity.",{"l":[41.3,-92.3],"s":1}],["gree","a_tetstem","Greererpeton",335,"Greererpeton was an aquatic early Carboniferous tetrapod. It is a side branch, not a direct ancestor of living amphibians.",{"l":[38.5,-80.5],"s":1}],["cras","a_tetstem","Crassigyrinus",330,"Crassigyrinus was a highly aquatic early tetrapod with reduced limbs. Its position among early tetrapods is uncertain.",{"l":[55.9,-3.5],"s":1}],["casi","a_tetstem","Casineria",340,"Casineria is a small early tetrapod whose position near the origin of amniotes is debated. It is shown cautiously among stem tetrapod relatives rather than as a confirmed amniote ancestor.",{"l":[56.0,-2.8],"s":1}],["a_tet","a_tmo","Crown Tetrapoda: common ancestor of living amphibians and amniotes (inferred)",340,"Crown Tetrapoda is the last common ancestor of living lissamphibians and amniotes, plus all its descendants. The exact positions of many extinct early tetrapods around the crown-group origin remain debated; uncertain taxa are displayed separately.",{"b":"tetrapod","i":1}],["eryo","a_temno","Eryops",295,"Eryops was a Permian temnospondyl. It is an extinct branch of early tetrapods, not a direct ancestor of living amphibians.",{"b":"amphibian","l":[33.9,-98.5],"s":1}],["mast","a_temno","Mastodonsaurus",240,"Mastodonsaurus was a large Triassic temnospondyl amphibian relative. It is not a direct ancestor of living amphibians.",{"l":[48.8,9.2],"s":1}],["kool","a_temno","Koolasuchus",120,"Koolasuchus was a Cretaceous temnospondyl that survived in high-latitude environments. It is a late-surviving side branch, not an ancestor of modern amphibians.",{"l":[-38.7,145.6],"x":120,"xc":"Cause uncertain"}],["micr","a_lepo","Microbrachis",300,"Microbrachis was a small aquatic lepospondyl. The relationships of lepospondyls to living amphibians remain debated.",{"l":[50.2,13.5],"s":1}],["dipc","a_lepo","Diplocaulus",280,"Diplocaulus was a Permian lepospondyl with a distinctive boomerang-shaped skull. It is not a direct ancestor of living amphibians.",{"l":[33.7,-99.0],"x":252,"xc":"End-Permian extinction"}],["a_lis","a_tet","Crown Lissamphibia: common ancestor of living amphibians (inferred)",290,"This node represents the last common ancestor of living frogs, salamanders and caecilians. Fossils such as Triadobatrachus, Karaurus and Eocaecilia are stem-group relatives and are therefore placed outside this crown node.",{"b":"amphibian","i":1}],["gero","a_temno","Gerobatrachus",290,"Gerobatrachus is a Permian amphibamid temnospondyl. It has been proposed as close to the ancestry of living amphibians, but alternative placements exist; it is not treated as a proven ancestor.",{"l":[33.7,-98.7],"s":1}],["triad","a_lisstem","Triadobatrachus",250,"Triadobatrachus is an Early Triassic stem salientian, close to the frog lineage but outside crown frogs. It is not an ancestor of living frogs in a literal species-to-species sense.",{"l":[-17.0,46.5],"s":1}],["pros","a_lisstem","Prosalirus",190,"Prosalirus is an Early Jurassic stem frog showing derived adaptations for jumping. It is outside crown Anura and is not a proven direct ancestor of living frogs.",{"l":[36.5,-111.0],"s":1}],["frogL","a_batrach","Living frogs and toads",0,"More than 7,000 species. Frogs, salamanders and caecilians are the living amphibians.",{"v":1}],["kara","a_lisstem","Karaurus",165,"Karaurus is a Jurassic stem salamander. It is not a member of the crown group of living salamanders and is not a proven direct ancestor.",{"l":[43.5,70.0],"s":1}],["salL","a_batrach","Living salamanders",0,"Including the Chinese giant salamander, which can reach almost 2 metres.",{"v":1}],["eoca","a_lisstem","Eocaecilia",190,"Eocaecilia is an Early Jurassic stem caecilian with small limbs. It is outside the crown group of living caecilians and is not a proven direct ancestor.",{"l":[36.5,-111.0],"s":1}],["caeL","a_lis","Living caecilians",0,"Legless, burrowing amphibians that look like worms or snakes.",{"v":1}],["a_amn","a_tet","Amniota: common ancestor of mammals and sauropsids (inferred)",335,"Amniota includes synapsids (the mammal lineage) and sauropsids (the reptile-and-bird lineage). The amniotic egg and associated reproductive adaptations reduced dependence on water for reproduction.",{"b":"amniote","i":1}],["hylo","a_crown_sau","Hylonomus",315,"Hylonomus is an early Carboniferous sauropsid-grade amniote, often treated as one of the earliest known reptiles. It is not the ancestor of all later reptiles.",{"b":"amniote","l":[45.7,-64.4],"s":1}],["a_syn","a_amn","Synapsida: mammal-line amniotes (inferred)",310,"Synapsids include mammals and their extinct relatives. Early synapsids diversified into multiple branches; pelycosaurs such as Dimetrodon are not a linear sequence leading to mammals.",{"b":"synapsid","i":1}],["arch","a_syn","Archaeothyris",306,"Archaeothyris is an early synapsid, representing a basal branch of the mammal-line amniotes. It is not an ancestor of all mammals.",{"b":"synapsid","l":[46.2,-60.2],"s":1}],["ophi","a_bsyn","Ophiacodon",300,"Ophiacodon was an early Permian synapsid. It is one branch of early synapsid diversity, not an ancestor of Dimetrodon or mammals.",{"s":1}],["edap","a_bsyn","Edaphosaurus",300,"Edaphosaurus was a herbivorous early synapsid, a separate branch from the carnivorous Dimetrodon lineage.",{"x":270,"xc":"Olson's extinction (a smaller mid-Permian crisis)"}],["sphe","a_bsyn","Sphenacodon",295,"Sphenacodon was an early synapsid related to Dimetrodon, but it is not a proven ancestor of therapsids.",{"s":1}],["dime","a_bsyn","Dimetrodon",290,"Dimetrodon was a sail-backed early synapsid, not a dinosaur and not a direct ancestor of mammals.",{"l":[33.5,-99.0],"x":270,"xc":"Olson's extinction (a smaller mid-Permian crisis)"}],["case","a_bsyn","Casea",280,"Casea was an early herbivorous synapsid. It represents a separate branch of synapsid evolution.",{"s":1}],["a_the","a_syn","Therapsida: derived synapsids (inferred)",272,"Therapsids include several distinct lineages, among them dicynodonts, gorgonopsians, dinocephalians and cynodonts. The groups shown are side branches, not successive ancestors.",{"b":"therapsid","i":1}],["biar","a_the","Biarmosuchus",267,"Biarmosuchians were early therapsids and form an extinct side branch of mammal-line synapsids.",{"b":"therapsid","l":[58.0,56.0],"s":1}],["mosc","a_the","Moschops",265,"Moschops was a dinocephalian therapsid. It was not an ancestor of mammals.",{"l":[-32.0,22.0],"x":260,"xc":"Mid-Permian (Capitanian) extinction"}],["gorg","a_the","Gorgonops",260,"Gorgonopsians were predatory therapsids with large canine teeth. They are an extinct side branch, not direct mammal ancestors.",{"l":[-32.0,22.0],"x":252,"xc":"End-Permian extinction"}],["inos","a_the","Inostrancevia",255,"Inostrancevia was a large gorgonopsian therapsid. It is not a direct ancestor of mammals.",{"l":[61.0,45.0],"x":252,"xc":"End-Permian extinction"}],["dicy","a_the","Dicynodon",255,"Dicynodon was a dicynodont therapsid. Dicynodonts were a successful side branch of therapsid evolution, not ancestors of mammals.",{"s":1}],["lyst","a_dicyn","Lystrosaurus",252,"Lystrosaurus was a dicynodont that survived the end-Permian extinction and became abundant in the Early Triassic. It is not the ancestor of Kannemeyeria.",{"l":[-32.0,22.0],"s":1}],["kann","a_dicyn","Kannemeyeria",245,"Kannemeyeria was a large Triassic dicynodont. It is a later branch of dicynodont evolution, not a direct descendant of Lystrosaurus.",{"l":[-32.0,26.0],"s":1}],["plac","a_dicyn","Placerias",215,"Placerias was a large Late Triassic dicynodont. It represents a separate late-surviving dicynodont branch.",{"l":[34.9,-109.8],"x":201,"xc":"Dicynodonts faded out by the End-Triassic extinction"}],["a_cyn","a_the","Cynodontia: cynodont synapsids (inferred)",258,"Cynodonts include the lineage from which mammals evolved, but early cynodont fossils represent multiple branches. They should not be read as a direct sequence of ancestors.",{"b":"cynodont","i":1}],["proc","a_cyn","Procynosuchus",255,"Procynosuchus was an early cynodont. It is a side branch near the base of Cynodontia, not the proven ancestor of later mammals.",{"b":"cynodont","l":[-32.0,22.0],"s":1}],["thri","a_cyn","Thrinaxodon",251,"Thrinaxodon was an Early Triassic cynodont with several mammal-like features. It is not a proven direct ancestor of mammals.",{"l":[-32.0,25.0],"s":1}],["cyno","a_cyn","Cynognathus",245,"Cynognathus was a large Triassic cynodont. It is a separate branch of cynodont evolution, not an ancestor of all mammals.",{"l":[-32.0,26.0],"s":1}],["prob","a_cyn","Probainognathus",235,"Probainognathus was a small Triassic cynodont close to the mammalian lineage. It is a close relative, not a proven direct ancestor of mammals.",{"l":[-29.9,-67.8],"s":1}],["a_mmf","a_cyn","Mammaliaformes: mammals and their closest stem relatives (inferred)",232,"Mammaliaformes includes crown mammals and close extinct relatives such as Morganucodon, docodonts and multituberculates. These fossils document a branching acquisition of mammalian traits.",{"b":"mammaliaform","i":1}],["adel","a_mmf","Adelobasileus",225,"Adelobasileus is a fragmentary Late Triassic mammaliaform or near-mammaliaform relative; its exact position is uncertain.",{"b":"mammaliaform","l":[33.5,-101.0],"s":1}],["morg","a_mmf","Morganucodon",205,"Morganucodon was an early mammaliaform with differentiated teeth and a jaw joint transitional toward the mammalian condition. It is not a proven direct ancestor of living mammals.",{"l":[51.5,-3.4],"s":1}],["sino","a_mmf","Sinoconodon",195,"Sinoconodon was an early mammaliaform. It is an extinct side branch, not a direct ancestor of living mammals.",{"l":[25.1,102.1],"s":1}],["hadr","a_mmf","Hadrocodium",195,"Hadrocodium is a tiny Jurassic mammaliaform with a relatively enlarged braincase and mammalian middle-ear features. It is not the direct ancestor of living mammals.",{"l":[25.1,102.1],"s":1}],["docs","a_mmf","Docodonts (Haldanodon)",155,"Docodonts were a diverse group of extinct mammaliaforms. They represent a side branch outside crown Mammalia.",{"l":[39.7,-8.8],"s":1}],["cast","a_mmf","Castorocauda",164,"Castorocauda was a semi-aquatic Jurassic mammaliaform with a beaver-like tail and fur. It was not a true modern mammal or a direct ancestor of beavers.",{"l":[41.3,119.2],"s":1}],["mult","a_mmf","Multituberculates (Rugosodon)",160,"Multituberculates were a diverse extinct mammaliaform group, often compared ecologically with rodents. They are a side branch, not ancestors of rodents.",{"l":[41.0,119.0],"x":35,"xc":"A long decline, probably helped by competition with rodents"}],["a_mam","a_mmf","Crown Mammalia: common ancestor of living mammals (inferred)",200,"Crown Mammalia is the last common ancestor of living monotremes and therians, plus all its descendants. Several Mesozoic mammaliaforms and some early monotreme-like fossils may lie outside this crown group.",{"b":"mammal","i":1}],["tein","a_monostem","Teinolophos",120,"Teinolophos is an Early Cretaceous monotreme or monotreme-stem mammal. Its precise placement within monotreme evolution remains debated.",{"b":"monotreme","l":[-38.6,145.7],"s":1}],["plat","a_mono","Platypus and echidnas (living)",0,"The only living egg-laying mammals.",{"v":1}],["a_theria","a_mam","Theria: common ancestor of marsupials and placentals (inferred)",170,"Theria divides into Metatheria (marsupial-line mammals) and Eutheria (placental-line mammals). Early fossil taxa are stem relatives and are not necessarily direct ancestors of living species.",{"i":1}],["jura","a_euther","Juramaia",160,"Juramaia is an early eutherian mammal close to the divergence of metatherians and eutherians. It is not a proven direct ancestor of placental mammals.",{"b":"mammal","l":[40.4,119.0],"s":1}],["eoma","a_euther","Eomaia",125,"Eomaia is an Early Cretaceous eutherian mammal outside crown Placentalia. It is an early member of the placental stem, not a proven direct ancestor of living placentals.",{"l":[41.6,120.9],"s":1}],["sinod","a_metat","Sinodelphys",125,"Sinodelphys is an Early Cretaceous metatherian relative. It is not a proven direct ancestor of living marsupials.",{"b":"marsupial","l":[41.6,120.9],"s":1}],["a_marsup","a_metat","Crown Marsupialia: common ancestor of living marsupials (inferred)",80,"This node represents the crown marsupial radiation. Thylacoleo, Diprotodon and the thylacine are extinct marsupial branches; living kangaroos, koalas and wombats represent surviving marsupial lineages.",{"b":"marsupial","i":1}],["puca","a_metat","Pucadelphys",60,"Pucadelphys is a Paleocene metatherian from South America. It is shown as an early metatherian branch, not as a proven direct ancestor of living marsupials.",{"l":[-19.0,-65.7],"s":1}],["djar","a_metat","Djarthia",55,"Djarthia is an early Australian metatherian. It helps document marsupial-line evolution but is not a proven direct ancestor of living marsupials.",{"l":[-26.6,151.9],"s":1}],["kang","a_marsup","Living kangaroos, koalas and wombats",0,"Pouched mammals that rule Australia today.",{"v":1}],["thyl","a_marsup","Thylacine (Tasmanian tiger)",4,"A dog-shaped marsupial predator. The last known one died in a zoo in Hobart.",{"x":0.0001,"xc":"Hunting and habitat loss","xl":"1936","al":"until 1936"}],["thyc","a_marsup","Thylacoleo",2,"The 'marsupial lion' with huge slicing teeth, from Australia.",{"x":0.04,"xc":"Ice Age megafauna extinction (humans and climate)","al":"until about 40,000 years ago"}],["dipr","a_marsup","Diprotodon",1.6,"The largest marsupial ever: a 3-tonne, wombat-like plant-eater.",{"x":0.04,"xc":"Ice Age megafauna extinction (humans and climate)","al":"until about 40,000 years ago"}],["a_plac","a_euther","Placentalia: common ancestor of living placental mammals (inferred)",100,"This node represents the crown placental radiation. Protungulatum and the other fossils shown are sampled branches near or within early placental diversification, not a single ancestor chain.",{"b":"placental","i":1}],["prot","a_plac","Protungulatum",66,"Protungulatum is an early Paleocene eutherian/placental-grade mammal. Its exact position near the origin of crown placentals is debated; it is not a proven ancestor of all placentals.",{"b":"placental","l":[47.6,-107.0],"s":1}],["bats","a_bat","Onychonycteris",52,"One of the oldest known bats. It could fly but still had claws on all its fingers.",{"l":[41.9,-110.5],"s":1}],["batL","a_bat","Living bats",0,"More than 1,400 species, the only mammals that truly fly.",{"v":1}],["a_art","a_plac","Cetartiodactyla: even-toed mammals and whales (inferred)",60,"Whales evolved within the even-toed mammal radiation; they are not a separate mammalian order outside Artiodactyla. This node represents the shared cetartiodactyl lineage.",{"b":"ungulate","i":1}],["diac","a_art","Diacodexis",55,"A rabbit-sized, long-legged early even-toed hoofed mammal. The group includes cows, deer, hippos and whales.",{"b":"ungulate","l":[44.0,-108.0],"s":1}],["a_cet","a_art","Cetacea total group: whales and their stem relatives (inferred)",55,"Pakicetus, Ambulocetus, Rodhocetus, Basilosaurus and Dorudon are early cetacean branches. They illustrate evolutionary transitions but are not established as a direct ancestor-to-descendant ladder.",{"b":"whale","i":1}],["paki","a_cet","Pakicetus",50,"A wolf-sized land mammal from Pakistan with whale-type ear bones. It waded in streams.",{"l":[32.9,71.8],"s":1}],["ambu","a_cet","Ambulocetus",49,"The 'walking whale': a crocodile-like swimmer with legs and a long tail, from Pakistan.",{"b":"whale","l":[33.0,72.0],"s":1}],["rodh","a_cet","Rodhocetus",47,"An early whale with strong swimming muscles and weak hind limbs. Its hips no longer joined the spine.",{"l":[29.0,67.0],"s":1}],["basi","a_cet","Basilosaurus",40,"A 15-metre, snake-shaped whale with tiny hind legs. Hundreds of skeletons lie in Egypt's Whale Valley.",{"l":[29.3,30.0],"x":34,"xc":"Cooling oceans at the end of the Eocene"}],["doru","a_cet","Dorudon",40,"A 5-metre whale of the same shallow seas, with a modern whale-like tail fluke.",{"l":[29.3,30.0],"s":1}],["aeti","a_crowncet","Aetiocetus",28,"An early baleen whale that still had teeth. From Oregon.",{"l":[44.6,-124.0],"s":1}],["whaL","a_crowncet","Living whales and dolphins",0,"Blue whales, humpbacks, dolphins and sperm whales. The blue whale is the biggest animal ever.",{"v":1}],["a_per","a_plac","Perissodactyla: odd-toed hoofed mammals (inferred)",58,"This group includes equids and rhinoceroses. Paraceratherium is a rhinocerotoid, not a descendant of the horse lineage.",{"i":1}],["hyra","a_equ","Hyracotherium (Eohippus)",55,"A fox-sized, forest-living early horse with four toes at the front and three at the back.",{"l":[51.5,-0.1],"s":1}],["meso","a_equ","Mesohippus",37,"A sheep-sized horse with three toes on each foot.",{"l":[43.0,-103.0],"s":1}],["mery","a_equ","Merychippus",17,"A grazing horse with high-crowned teeth for grass. It ran on three toes, with one big central toe.",{"l":[42.0,-100.0],"s":1}],["equu","a_equ","Living horses, zebras and donkeys",4,"One-toed runners (the genus Equus). Wild species still live in Africa and Asia.",{"v":1}],["parc","a_per","Paraceratherium",30,"The largest land mammal ever: a hornless rhino relative about 5 metres tall at the shoulder.",{"l":[29.0,68.5],"x":23,"xc":"Climate change and shrinking forests (uncertain)"}],["a_afr","a_plac","Tethytheria: elephant and sea-cow lineage (inferred)",62,"Elephants and sirenians are close afrotherian relatives within Tethytheria. Their fossil histories are separate branches; Moeritherium is a proboscidean relative, not an ancestor of sea cows.",{"i":1}],["moer","a_prob","Moeritherium",37,"A pig-sized, swamp-living relative of elephants from Egypt, with a short trunk and small tusks.",{"l":[29.5,30.6],"s":1}],["gomp","a_prob","Gomphotherium",16,"A four-tusked, elephant-like animal that spread from Africa across Eurasia and North America.",{"s":1}],["mamm","a_prob","Woolly mammoth",0.4,"A shaggy Ice Age elephant relative with curved tusks. Frozen mammoths still have hair and organs.",{"l":[71.0,150.0],"x":0.004,"xc":"Warming climate and hunting; the last lived on Wrangel Island","al":"until about 4,000 years ago"}],["eleL","a_prob","Living elephants",0,"Three living species: the African savanna, African forest and Asian elephants.",{"v":1}],["pezo","a_sir","Pezosiren",50,"A four-legged sea cow from Jamaica that could walk on land and swim.",{"l":[18.1,-77.3],"s":1}],["stel","a_sir","Steller's sea cow",0.0004,"A 8-metre, kelp-eating sea cow of the Bering Sea. Sailors hunted it to extinction within 30 years.",{"x":0.0003,"xc":"Hunting by sailors and fur traders","xl":"1768","al":"until 1768"}],["manL","a_sir","Living manatees and dugongs",0,"The living sea cows of warm coasts and rivers.",{"v":1}],["a_car","a_plac","Carnivoramorpha: carnivoran lineage and close stem relatives (inferred)",56,"Miacis is an early carnivoramorph often used to illustrate carnivoran origins, but it is not established as the direct ancestor of cats, dogs or all living carnivorans.",{"i":1}],["miac","a_car","Miacis",55,"A weasel-like tree climber from North America. An early member of the group that gave dogs, cats, bears and seals.",{"l":[41.9,-110.5],"s":1}],["proa","a_feli","Proailurus",25,"The earliest known true cat, about the size of a small dog, from France.",{"l":[46.0,3.0],"s":1}],["smil","a_feli","Smilodon",2.5,"The saber-toothed cat: 20-cm canines in a powerful, short-tailed body. Thousands are preserved in the La Brea tar pits.",{"l":[34.06,-118.36],"x":0.011,"xc":"Ice Age megafauna extinction","al":"until about 11,000 years ago"}],["lioL","a_feli","Living big cats",0,"Lions, tigers, leopards and jaguars.",{"v":1}],["hesp","a_cani","Hesperocyon",37,"A fox-sized early member of the dog family with a long body and short legs.",{"l":[43.0,-102.0],"s":1}],["dire","a_cani","Dire wolf",0.2,"A heavy wolf of Ice Age America, found in thousands in the La Brea tar pits.",{"l":[34.06,-118.36],"x":0.01,"xc":"Ice Age megafauna extinction","al":"until about 10,000 years ago"}],["wolL","a_cani","Living wolves and dogs",0,"Wolves, foxes, jackals and your pet dog share this family.",{"v":1}],["a_xen","a_plac","Xenarthra: armadillo, sloth and anteater lineage (inferred)",62,"Xenarthrans include several distinct branches. Megatherium and Glyptodon are extinct side branches, not ancestors of all living sloths, armadillos and anteaters.",{"i":1}],["rio","a_xen","Riostegotherium",58,"The oldest known xenarthran (armadillo, sloth and anteater relative), known from bony armour pieces. From Brazil.",{"l":[-22.7,-42.9],"s":1}],["megt","a_xen","Megatherium",2,"A giant ground sloth as big as an elephant. It stood on its hind legs to eat leaves.",{"x":0.011,"xc":"Ice Age megafauna extinction (humans and climate)","al":"until about 11,000 years ago"}],["glyp","a_xen","Glyptodon",2.5,"A car-sized armadillo relative with a domed shell and a spiked tail.",{"x":0.011,"xc":"Ice Age megafauna extinction (humans and climate)","al":"until about 11,000 years ago"}],["slL","a_xen","Living sloths, armadillos and anteaters",0,"The survivors of a once-giant South American group.",{"v":1}],["a_prim","a_primstem","Crown Primates: common ancestor of living primates (inferred)",55,"This node represents the last common ancestor of living primates and all its descendants. Notharctus and Darwinius are adapiform fossils whose exact positions relative to crown strepsirrhines remain debated; Aegyptopithecus is a stem catarrhine.",{"b":"primate","i":1}],["purg","a_primstem","Purgatorius",66,"Purgatorius is an early Paleocene primate-related mammal, often placed among plesiadapiforms. Its exact position relative to crown Primates is debated.",{"l":[47.6,-107.0],"s":1}],["ples","a_primstem","Plesiadapis",58,"Plesiadapis is a plesiadapiform primate relative. It is not a proven direct ancestor of lemurs, monkeys or apes.",{"b":"primate","s":1}],["noth","a_prim","Notharctus",50,"Notharctus was an Eocene adapiform primate, often regarded as a stem strepsirrhine relative. It is not a direct ancestor of living lemurs.",{"l":[41.3,-110.4],"s":1}],["darw","a_prim","Darwinius",47,"Darwinius was an Eocene adapiform primate. Its position within early primate evolution is debated; it is not a human ancestor.",{"l":[49.9,8.8],"s":1}],["aegy","a_prim","Aegyptopithecus",33,"Aegyptopithecus was an Oligocene stem catarrhine, close to the ancestry of Old World monkeys and apes. It is not a direct ancestor of humans.",{"l":[29.3,30.6],"s":1}],["a_ape","a_prim","Hominoidea total group: apes and stem relatives (inferred)",25,"Hominoids include living apes and extinct relatives such as Proconsul. Proconsul is an early hominoid, not a demonstrated direct ancestor of humans or other living apes.",{"i":1}],["proco","a_ape","Proconsul",20,"Proconsul was an early Miocene hominoid. It is an extinct ape relative, not a demonstrated direct ancestor of humans or living apes.",{"l":[-0.4,34.2],"s":1}],["apeL","a_crownape","Living apes",0,"Other living apes shown here include gibbons, orangutans and gorillas. Humans and chimpanzees/bonobos are represented separately in the hominoid tree.",{"v":1}],["a_homc","a_crownape","Last common ancestor of humans and chimpanzees (inferred)",9,"This is a population-level ancestral node inferred from comparative evidence; no fossil has been identified as the actual last common ancestor of humans and chimpanzees. Early hominins are branching relatives, not a proven linear sequence.",{"b":"hominin","i":1}],["chimL","a_homc","Living chimpanzees and bonobos",0,"Living chimpanzees and bonobos are the closest living relatives of humans. The human–chimpanzee last common ancestor is inferred; no fossil has been identified as that exact population.",{"v":1}],["sahe","a_homin","Sahelanthropus",7,"Sahelanthropus is a Late Miocene hominin candidate. Its exact position and the interpretation of some anatomical features remain debated; it is not a proven direct human ancestor.",{"b":"hominin","l":[16.1,17.5],"s":1}],["orro","a_homin","Orrorin",6,"Orrorin is an early hominin from the Late Miocene. Its exact position within early hominin evolution is debated; it is not a proven direct ancestor of Ardipithecus.",{"l":[0.8,35.9],"s":1}],["ardi","a_homin","Ardipithecus",4.4,"Ardipithecus is an early hominin genus with evidence relevant to the evolution of bipedalism. It is a side branch in the hominin radiation, not a proven direct ancestor of Australopithecus afarensis.",{"l":[11.1,40.5],"s":1}],["afar","a_homin","Australopithecus afarensis",3.7,"Australopithecus afarensis was an australopith with clear habitual bipedal adaptations. It is not established as the direct ancestor of Homo or Paranthropus.",{"l":[11.1,40.6],"s":1}],["para","a_homin","Paranthropus boisei",2.3,"Paranthropus boisei was a robust australopith with specialised chewing adaptations. It represents a side branch, not an ancestor of Homo.",{"l":[-3.0,35.4],"x":1.2,"xc":"Changing climate and food (uncertain)"}],["a_homo","a_homin","Inferred early Homo lineage (common ancestor node)",2.8,"The origin and early diversification of Homo are branching and taxonomically debated. Homo habilis, Homo erectus, Homo heidelbergensis, Neanderthals and Homo sapiens are shown as related branches, not as a proven direct ancestor chain.",{"i":1}],["habi","a_homo","Homo habilis",2.3,"Homo habilis is an early species assigned to Homo, but its relationship to Homo erectus and other early Homo is debated. It is not shown as a proven direct ancestor.",{"l":[-3.0,35.4],"s":1}],["erec","a_homo","Homo erectus",1.9,"Homo erectus was a widespread, long-lived human species. It is an important branch of Homo, but not necessarily the direct ancestor of all later humans.",{"l":[-7.4,110.8],"s":1}],["heid","a_homo","Homo heidelbergensis",0.7,"Homo heidelbergensis is a taxonomically debated Middle Pleistocene grouping. Fossils assigned to it may lie near the ancestry of Neanderthals and modern humans, but direct ancestry is not certain.",{"l":[50.9,-0.7],"s":1}],["nean","a_homo","Neanderthals",0.43,"Neanderthals were a sister lineage to Homo sapiens, with later gene flow between the populations. They were not the ancestors of modern humans in a simple linear sequence.",{"l":[51.2,6.9],"x":0.04,"xc":"Climate swings and competition; the causes are debated"}],["sapi","a_homo","Homo sapiens",0.3,"Homo sapiens is the living human species. Its origin involved structured populations and gene flow, not a simple linear progression from one fossil species.",{"l":[31.9,-8.9],"v":1}],["a_sau","a_amn","Sauropsida total group: reptile-and-bird lineage (inferred)",330,"Sauropsids include living reptiles (including birds) and their extinct relatives. Hylonomus and Paleothyris are early sauropsid-grade fossils; parareptiles are kept as a separate early branch because their exact position relative to the crown varies among analyses.",{"b":"sauropsid","i":1}],["pale","a_crown_sau","Paleothyris",305,"Paleothyris is an early small-bodied sauropsid-grade amniote. It is not a proven direct ancestor of modern reptiles.",{"b":"sauropsid","l":[45.7,-64.4],"s":1}],["meso2","a_pararep","Mesosaurus",290,"Mesosaurus was an early Permian aquatic sauropsid traditionally placed among parareptiles. Its exact position within early sauropsids has been debated.",{"l":[-24.0,-50.0],"s":1}],["pare","a_pararep","Pareiasaurus",260,"Pareiasaurs were large Permian parareptiles. They are an extinct sauropsid branch, not ancestors of turtles.",{"l":[-32.0,22.0],"x":252,"xc":"End-Permian extinction"}],["proc2","a_pararep","Procolophon",250,"Procolophonids were small herbivorous parareptiles that survived into the Triassic. They are not ancestors of modern lizards or turtles.",{"x":201,"xc":"Its group died out by the End-Triassic extinction"}],["a_turt","a_crown_sau","Testudines total group: turtle lineage (inferred)",260,"Eunotosaurus has been proposed as a stem turtle, but its placement is debated. Odontochelys and Proganochelys document early turtle evolution; none is assumed to be a direct ancestor of living turtles.",{"b":"turtle","i":1}],["euno","a_turt","Eunotosaurus",260,"Eunotosaurus has been proposed as a stem turtle because of its broadened ribs and other features, but its exact phylogenetic position remains debated.",{"b":"turtle","l":[-32.0,22.0],"s":1}],["odon","a_turt","Odontochelys",220,"Odontochelys is an early stem turtle with a plastron but an incomplete carapace. It documents the sequence of shell evolution, not a proven direct ancestor of living turtles.",{"l":[25.6,105.5],"s":1}],["prog","a_turt","Proganochelys",210,"Proganochelys is an early stem turtle with a well-developed shell. It is not a direct ancestor of all living turtles.",{"l":[48.5,9.5],"s":1}],["arce","a_turt","Archelon",75,"Archelon was a giant Cretaceous marine turtle, a side branch of extinct protostegid turtles rather than an ancestor of modern sea turtles.",{"l":[43.9,-102.5],"x":66,"xc":"End-Cretaceous extinction"}],["turL","a_turt","Living turtles and tortoises",0,"More than 350 species, from sea turtles to Galapagos tortoises.",{"v":1}],["a_dia","a_crown_sau","Diapsida: two-temporal-opening reptile lineage (inferred)",310,"Diapsids include lepidosaurs, archosaurs and numerous extinct reptile groups. Youngina is an early diapsid-grade fossil, not an established lepidosaur.",{"b":"diapsid","i":1}],["petr","a_dia","Petrolacosaurus",302,"Petrolacosaurus is an early diapsid reptile. It is not a proven direct ancestor of lizards, snakes or archosaurs.",{"b":"diapsid","l":[38.7,-95.3],"s":1}],["a_lep","a_dia","Lepidosauria: tuatara, lizard and snake lineage (inferred)",255,"Lepidosauria comprises Rhynchocephalia (tuatara and extinct relatives) and Squamata (lizards, snakes and mosasauroids). Early fossil placements within the group remain under study.",{"b":"lepidosaur","i":1}],["youn","a_dia","Youngina",255,"Youngina is an early Permian neodiapsid-grade reptile. It is not established as a lepidosaur and is shown outside the lepidosaur branch.",{"l":[-32.0,22.0],"s":1}],["geph","a_rhyn","Gephyrosaurus",200,"Gephyrosaurus is an early rhynchocephalian relative. It is not a proven direct ancestor of the living tuatara.",{"b":"lepidosaur","l":[51.5,-3.4],"s":1}],["tuaL","a_rhyn","Living tuatara",0,"A New Zealand reptile, the last of a long line (Rhynchocephalia).",{"v":1}],["eich","a_squam","Eichstaettisaurus",155,"Eichstaettisaurus is an early lizard-like squamate from the Jurassic. Its precise position among early squamates is uncertain.",{"l":[48.9,11.0],"s":1}],["lizL","a_squam","Living lizards",0,"About 7,000 species, from geckos to Komodo dragons.",{"v":1}],["najash","a_snake","Najash",95,"Najash is a Cretaceous snake with small hindlimbs. It documents early snake evolution but is not a direct ancestor of living snakes.",{"l":[-39.0,-68.0],"s":1}],["tit2","a_snake","Titanoboa",60,"Titanoboa was a giant Paleocene snake. It is an extinct side branch, not a direct ancestor of modern boas or other living snakes.",{"l":[11.1,-72.6],"s":1}],["snaL","a_snake","Living snakes",0,"More than 3,900 species. Their legs were lost, but some keep tiny hip bones.",{"v":1}],["aigi","a_mos","Aigialosaurus",95,"Aigialosaurus is a basal mosasauroid, an extinct marine squamate. It is not a direct ancestor of Tylosaurus or Mosasaurus.",{"l":[43.2,16.7],"s":1}],["tylo","a_mos","Tylosaurus",85,"Tylosaurus was a large mosasaurid marine squamate. It is a separate mosasaurid branch, not a descendant of Aigialosaurus in a demonstrated species-to-species sequence.",{"b":"marine","l":[38.9,-100.0],"x":66,"xc":"End-Cretaceous extinction"}],["mosa","a_mos","Mosasaurus",70,"Mosasaurus was a large mosasaurid marine squamate. It is a separate branch within Mosasauridae, not a direct descendant of Tylosaurus.",{"b":"marine","l":[50.8,5.7],"x":66,"xc":"End-Cretaceous extinction"}],["a_archo","a_dia","Archosauromorpha: archosaur relatives (inferred)",260,"Archosauromorphs include the lineage leading to archosaurs and several extinct relatives. Protorosaurus, Tanystropheus and rhynchosaurs are not arranged as direct ancestors of crocodiles or birds.",{"i":1}],["prot2","a_archo","Protorosaurus",255,"Protorosaurus is an early archosauromorph reptile. It is not a direct ancestor of crocodilians or dinosaurs.",{"l":[51.6,11.5],"s":1}],["tany","a_archo","Tanystropheus",242,"Tanystropheus was a long-necked Triassic archosauromorph. It represents an extinct branch, not an ancestor of dinosaurs.",{"l":[46.0,9.0],"s":1}],["hype","a_archo","Hyperodapedon",230,"Hyperodapedon was a rhynchosaur archosauromorph. It is a specialised herbivorous branch, not an ancestor of crocodiles or dinosaurs.",{"x":215,"xc":"Late Triassic change in plants and rivals (uncertain)"}],["prot3","a_archo","Proterosuchus",251,"Proterosuchus was an early archosauriform outside crown Archosauria. It is not a direct ancestor of crocodiles or birds.",{"l":[-32.0,25.0],"s":1}],["eryt","a_archo","Erythrosuchus",247,"Erythrosuchus was a large early archosauriform outside crown Archosauria. It is a side branch, not an ancestor of later archosaurs.",{"l":[-32.0,25.0],"s":1}],["a_arch","a_archo","Crown Archosauria: common ancestor of birds and crocodilians (inferred)",248,"Crown Archosauria divides into Pseudosuchia (the crocodile line) and Avemetatarsalia (the bird line, including pterosaurs and dinosaurs). Euparkeria and earlier archosauriforms are outside this crown node.",{"b":"archosaur","i":1}],["eupa","a_archo","Euparkeria",245,"Euparkeria is a close early archosauriform relative, usually placed outside crown Archosauria. It is not the direct ancestor of crocodiles or dinosaurs.",{"b":"archosaur","l":[-32.0,24.0],"s":1}],["a_croc","a_arch","Pseudosuchia: crocodile-line archosaurs (inferred)",240,"Pseudosuchians include crocodilians and numerous extinct relatives. Postosuchus is a separate pseudosuchian branch, not a direct ancestor of modern crocodiles.",{"b":"croc","i":1}],["post","a_croc","Postosuchus",215,"Postosuchus was a rauisuchian pseudosuchian archosaur. It is a side branch of the crocodile line, not a direct ancestor of modern crocodilians.",{"b":"croc","l":[33.2,-101.1],"x":201,"xc":"End-Triassic extinction"}],["terr","a_crocodylo","Terrestrisuchus",210,"Terrestrisuchus was an early crocodylomorph. It is a branch near the base of Crocodylomorpha, not a proven direct ancestor of modern crocodiles.",{"l":[51.5,-3.4],"s":1}],["prot4","a_crocodylo","Protosuchus",200,"Protosuchus was an early crocodyliform. It is a side branch in crocodilian-line evolution, not a direct ancestor of living crocodiles.",{"l":[36.0,-111.0],"s":1}],["sarc","a_crocodylo","Sarcosuchus",112,"Sarcosuchus was a giant extinct crocodyliform. It is a separate branch from living crocodilians, not their direct ancestor.",{"l":[16.9,8.9],"s":1}],["dein","a_crocodylo","Deinosuchus",80,"Deinosuchus was a giant Late Cretaceous alligatoroid crocodylian relative. It is an extinct side branch, not an ancestor of living alligators or crocodiles.",{"l":[32.0,-99.0],"x":73,"xc":"Changing seas and climate late in the Cretaceous (uncertain)"}],["crcL","a_crocodylo","Living crocodiles and alligators",0,"About 25 species, little changed in body shape over millions of years.",{"v":1}],["a_avem","a_arch","Avemetatarsalia: bird-line archosaurs (inferred)",245,"Avemetatarsalia includes pterosaurs and dinosaurs. Pterosaurs are close relatives of dinosaurs, but they are not dinosaurs and are not the ancestors of birds.",{"i":1}],["mara","a_dinoform","Marasuchus",235,"Marasuchus was an early dinosauromorph close to the dinosaur origin. It is not a dinosaur and is not a proven direct ancestor of dinosaurs.",{"l":[-29.9,-67.8],"s":1}],["sile","a_dinoform","Silesaurus",230,"Silesaurus is a silesaurid dinosauromorph. Some recent analyses place silesaurids close to or within early ornithischian dinosaur evolution, so its exact position remains debated.",{"l":[50.6,19.1],"s":1}],["a_pter","a_avem","Pterosauria: flying reptiles (inferred)",225,"Pterosaurs are a distinct avemetatarsalian lineage. Their wings were supported by an elongated fourth finger; they are not ancestors of birds.",{"b":"pterosaur","i":1}],["eudi","a_pter","Eudimorphodon",215,"One of the oldest pterosaurs, with a wingspan of about 1 metre and more than 100 teeth. From Italy.",{"b":"pterosaur","l":[45.9,9.9],"s":1}],["rham","a_pter","Rhamphorhynchus",150,"A long-tailed pterosaur with fish-spearing teeth, from Solnhofen.",{"l":[48.9,11.0],"s":1}],["pter3","a_pter","Pteranodon",85,"A toothless pterosaur with a 6-metre wingspan and a long crest. From Kansas.",{"l":[38.9,-100.0],"s":1}],["quet","a_pter","Quetzalcoatlus",68,"A giraffe-sized pterosaur with a wingspan of about 10 metres, one of the biggest flyers ever.",{"l":[29.3,-103.3],"x":66,"xc":"End-Cretaceous extinction"}],["a_dino","a_dinoform","Dinosauria: common ancestor of dinosaurs (inferred)",235,"Dinosaurs divide into Saurischia and Ornithischia. The fossils shown represent major branches; they are not arranged as a sequence in which one named dinosaur became another.",{"b":"dinosaur","i":1}],["eora","a_saurisch","Eoraptor",231,"Eoraptor is an early dinosaur, commonly placed near the base of Saurischia. It is not a proven direct ancestor of later theropods or sauropods.",{"b":"dinosaur","l":[-30.0,-67.9],"s":1}],["herr","a_saurisch","Herrerasaurus",231,"Herrerasaurus is an early saurischian dinosaur. It represents a distinct basal branch, not a descendant of Eoraptor.",{"l":[-30.0,-67.9],"s":1}],["a_sauropod","a_sauropodomorph","Sauropoda: long-necked sauropod dinosaurs (inferred)",200,"Sauropods include diplodocids, brachiosaurids and titanosaurs. Plateosaurus is an earlier sauropodomorph outside Sauropoda, not a direct ancestor of every sauropod.",{"b":"sauropod","i":1}],["plat2","a_sauropodomorph","Plateosaurus",215,"Plateosaurus was an early sauropodomorph. It is outside Sauropoda and is not a direct ancestor of Brachiosaurus, Diplodocus or titanosaurs.",{"l":[48.5,9.5],"s":1}],["brac","a_sauropod","Brachiosaurus",150,"Brachiosaurus was a derived sauropod in the macronarian lineage. It is a separate branch from diplodocids and titanosaurs.",{"b":"sauropod","s":1}],["dipd","a_sauropod","Diplodocus",150,"Diplodocus was a diplodocid sauropod. It is not an ancestor of Brachiosaurus or Argentinosaurus.",{"b":"sauropod","s":1}],["arge","a_sauropod","Argentinosaurus",95,"Argentinosaurus was a giant titanosaur sauropod. It represents a separate sauropod branch, not a descendant of Diplodocus.",{"b":"sauropod","l":[-38.9,-69.0],"x":66,"xc":"End-Cretaceous extinction"}],["a_thero","a_saurisch","Theropoda: mostly bipedal saurischian dinosaurs (inferred)",225,"Theropods include non-avian dinosaurs and birds. Anchiornis is a paravian close to the bird origin, while Avialae is nested within theropod dinosaurs.",{"b":"theropod","i":1}],["coel","a_thero","Coelophysis",210,"Coelophysis was an early theropod dinosaur. It is not a direct ancestor of Dilophosaurus or later theropods.",{"b":"theropod","l":[36.3,-106.4],"s":1}],["dilo","a_thero","Dilophosaurus",190,"Dilophosaurus was an Early Jurassic theropod. It is a separate branch from Coelophysis and later theropods.",{"l":[36.1,-111.2],"s":1}],["allo","a_thero","Allosaurus",150,"Allosaurus was a large Jurassic theropod in a branch distinct from tyrannosaurids and dromaeosaurids.",{"l":[40.4,-109.3],"x":145,"xc":"End-Jurassic turnover (uncertain)"}],["tyra","a_thero","Tyrannosaurus",68,"Tyrannosaurus was a Late Cretaceous tyrannosaurid theropod, not descended from Allosaurus.",{"l":[47.6,-106.9],"x":66,"xc":"End-Cretaceous extinction"}],["velo","a_thero","Velociraptor",75,"Velociraptor was a dromaeosaurid paravian theropod, a close relative of birds but not an ancestor of modern birds.",{"l":[44.1,103.7],"s":1}],["anch","a_thero","Anchiornis",160,"Anchiornis was a small feathered paravian theropod, probably close to the bird origin but outside Avialae in many analyses.",{"l":[41.4,119.7],"s":1}],["a_bird","a_thero","Avialae: bird total group (inferred)",155,"Avialae includes Archaeopteryx and all descendants of the avialan common ancestor, including crown birds. Archaeopteryx is outside crown birds (Neornithes).",{"b":"bird","i":1}],["arpt","a_bird","Archaeopteryx",150,"Archaeopteryx is an early avialan and remains one of the most important fossils for understanding the dinosaur–bird transition. It is outside crown birds (Neornithes).",{"b":"bird","l":[48.9,11.0],"s":1}],["conf","a_bird","Confuciusornis",125,"Confuciusornis was an Early Cretaceous avialan with a toothless beak. It is outside crown birds and represents an extinct stem-bird branch.",{"l":[41.6,120.4],"s":1}],["enan","a_bird","Enantiornithes",125,"Enantiornithes were a diverse, mostly extinct Cretaceous avialan radiation. They are outside crown birds and did not survive the end-Cretaceous extinction.",{"x":66,"xc":"End-Cretaceous extinction"}],["ichy","a_bird","Ichthyornis",90,"Ichthyornis was a Cretaceous stem bird close to crown birds, with teeth and a modern-style flight apparatus. It is outside Neornithes.",{"l":[38.9,-99.0],"x":66,"xc":"End-Cretaceous extinction"}],["hes2","a_bird","Hesperornis",83,"Hesperornis was a flightless aquatic stem bird. It is outside crown birds and is not an ancestor of modern diving birds.",{"l":[38.9,-100.0],"x":66,"xc":"End-Cretaceous extinction"}],["vega","a_neorn","Vegavis",68,"Vegavis is a Late Cretaceous bird often proposed to lie within or close to crown birds, but its exact placement has been debated. It is shown as an early crown-bird candidate, not an ancestor of living birds.",{"l":[-63.9,-57.4],"s":1}],["gast","a_neorn","Gastornis",55,"Gastornis was a large Paleogene flightless bird. Its position within crown birds is debated; it is not descended from Vegavis in a direct ancestor chain.",{"x":45,"xc":"Cooling climate and changing forests (uncertain)"}],["dodo","a_neorn","Dodo",0.0004,"The dodo was a recently extinct member of the pigeon family (Columbidae), nested within crown birds. It was not descended from Gastornis.",{"x":0.0003,"xc":"Hunting and animals brought by humans","xl":"about 1662","al":"until about 1662"}],["birL","a_neorn","Living birds",0,"About 11,000 species. Birds are living dinosaurs.",{"v":1}],["a_ornith","a_dino","Ornithischia: bird-hipped dinosaurs (inferred)",215,"Ornithischians include several distinct herbivorous dinosaur lineages. Heterodontosaurus, stegosaurs, ornithopods, ceratopsians, ankylosaurs and hadrosaurs are branches, not successive ancestors.",{"b":"ornithischian","i":1}],["hete","a_ornith","Heterodontosaurus",200,"Heterodontosaurus was an early ornithischian dinosaur. It is not an ancestor of stegosaurs, ornithopods or ceratopsians.",{"b":"ornithischian","l":[-32.0,27.0],"s":1}],["steg","a_ornith","Stegosaurus",150,"Stegosaurus was a stegosaurian ornithischian. It is a separate branch from ornithopods, ceratopsians and ankylosaurs.",{"l":[38.9,-108.4],"x":145,"xc":"End-Jurassic turnover (uncertain)"}],["igua","a_ornith","Iguanodon",125,"Iguanodon was an ornithopod dinosaur. It is not an ancestor of Triceratops or hadrosaurs.",{"l":[50.5,3.7],"x":120,"xc":"Replaced by duck-billed dinosaurs (uncertain)"}],["tric","a_ornith","Triceratops",68,"Triceratops was a ceratopsian ornithischian dinosaur, a separate branch from ankylosaurs and hadrosaurs.",{"l":[47.6,-106.9],"x":66,"xc":"End-Cretaceous extinction"}],["anky","a_ornith","Ankylosaurus",68,"Ankylosaurus was an ankylosaurian dinosaur, a separate ornithischian branch.",{"l":[47.6,-106.9],"x":66,"xc":"End-Cretaceous extinction"}],["edmo","a_ornith","Edmontosaurus",68,"Edmontosaurus was a hadrosaurid ornithischian dinosaur, not descended from Iguanodon in a direct species-to-species sequence.",{"l":[47.6,-106.9],"x":66,"xc":"End-Cretaceous extinction"}],["a_ichth","a_dia","Ichthyosauromorpha: ichthyosaur-line marine reptiles (inferred)",250,"Cartorhynchus is an early ichthyosauriform relative. Mixosaurus, Shonisaurus, Ichthyosaurus and Ophthalmosaurus represent later branches, not a proven ancestor chain.",{"b":"marine","i":1}],["cart","a_ichth","Cartorhynchus",248,"Cartorhynchus is an early ichthyosauriform with a distinctive short snout and robust body. It is a stem relative, not an ancestor of later ichthyosaurs.",{"b":"marine","l":[31.0,118.0],"s":1}],["mixo","a_ichth","Mixosaurus",240,"Mixosaurus was a Triassic ichthyosaur. It is an extinct side branch, not an ancestor of Shonisaurus or Ichthyosaurus.",{"s":1}],["shon","a_ichth","Shonisaurus",215,"Shonisaurus was a giant Triassic ichthyosaur. It represents a specialised branch, not a direct ancestor of Ichthyosaurus.",{"l":[38.9,-117.5],"x":210,"xc":"Late Triassic turnover (uncertain)"}],["ichs","a_ichth","Ichthyosaurus",200,"Ichthyosaurus was a Jurassic ichthyosaur. It is a separate branch from Ophthalmosaurus, not its direct ancestor.",{"l":[50.7,-2.9],"s":1}],["opht","a_ichth","Ophthalmosaurus",165,"Ophthalmosaurus was a derived Jurassic ichthyosaur. It is an extinct side branch, not descended from Ichthyosaurus in a proven direct sequence.",{"l":[52.5,-0.3],"x":90,"xc":"Late Cretaceous crisis (uncertain)"}],["a_spt","a_dia","Sauropterygia: plesiosaur-line marine reptiles (inferred)",250,"Sauropterygians include placodonts, nothosaurs and plesiosaurs. Placodus and Nothosaurus are not ancestors of Plesiosaurus or the later pliosaurids and plesiosauroids.",{"b":"marine","i":1}],["plcd","a_spt","Placodus",245,"Placodus was a placodont sauropterygian. It is a separate marine reptile branch, not an ancestor of plesiosaurs.",{"b":"marine","s":1}],["nthr","a_spt","Nothosaurus",245,"Nothosaurus was a nothosaur sauropterygian. It is not a proven direct ancestor of Pistosaurus or plesiosaurs.",{"b":"marine","s":1}],["pist","a_spt","Pistosaurus",240,"Pistosaurus was a pistosauroid sauropterygian close to the plesiosaur lineage. It is not necessarily a direct ancestor of Plesiosaurus.",{"s":1}],["plsi","a_plesio","Plesiosaurus",200,"Plesiosaurus was an early plesiosaur. It is not the direct ancestor of later pliosaurids or elasmosaurids.",{"l":[50.7,-2.9],"s":1}],["liop","a_plesio","Liopleurodon",160,"Liopleurodon was a Jurassic pliosaurid plesiosaur. It is a separate branch from Kronosaurus and Elasmosaurus.",{"l":[52.5,-0.3],"s":1}],["kron","a_plesio","Kronosaurus",120,"Kronosaurus was a Cretaceous pliosaurid plesiosaur. It is not descended from Liopleurodon in a proven direct ancestor sequence.",{"l":[-20.7,141.0],"s":1}],["elas","a_plesio","Elasmosaurus",80,"Elasmosaurus was a long-necked plesiosauroid. It belongs to a different plesiosaur branch from the short-necked pliosaurids.",{"l":[38.9,-100.0],"x":66,"xc":"End-Cretaceous extinction"}],["a_stemg","vanc","Gnathostome stem lineages (grade; inferred grouping)",480,"Extinct vertebrate lineages closer to jawed vertebrates than to living jawless vertebrates, but outside crown Gnathostomata. Their branching order is not fully settled; this is a display group, not a claim that every member forms one clade.",{"i":1}],["a_lamp","cyc","Lamprey lineage (total group; inferred)",400,"Fossil lampreys and living lampreys belong to the lamprey branch of Cyclostomata. Priscomyzon is an early fossil lamprey, not a demonstrated ancestor of living species.",{"i":1}],["a_hag","cyc","Hagfish lineage (total group; inferred)",330,"Myxinikela is a Carboniferous fossil hagfish or close hagfish relative. It is not established as the direct ancestor of living hagfishes.",{"i":1}],["a_aran","a_stemg","Arandaspid-grade jawless vertebrates (inferred grouping)",475,"A grouping for early arandaspid-grade fossils. The parent-child links organize fossil relatives; they do not assert direct ancestor-descendant relationships.",{"i":1}],["a_osteo","a_stemg","Osteostraci (inferred group)",440,"Osteostracans are commonly recovered close to the gnathostome stem, often as the sister group to jawed vertebrates. Exact relationships among early osteostracans remain uncertain.",{"i":1}],["a_placo","a_stemg","Placoderm-grade stem gnathostomes (inferred grouping)",430,"Placoderms are best treated cautiously: many analyses recover traditional placoderms as a paraphyletic grade on the gnathostome stem rather than one natural clade. This node is a display grouping, not a claim of placoderm monophyly.",{"i":1}],["a_chondc","a_chond","Crown Chondrichthyes (inferred)",425,"The crown group of cartilaginous fishes includes the common ancestor of living sharks, rays and chimaeras and all its descendants. Earlier stem chondrichthyans branch outside this node.",{"i":1}],["a_holo","a_chondc","Holocephali (chimaera lineage; inferred)",400,"The chimaera branch includes Helodus-like early holocephalians and eugeneodontiforms such as Helicoprion, as well as living ratfishes. Exact placements of some Paleozoic forms remain debated.",{"i":1}],["a_elasmstem","a_shark","Early elasmobranch-grade sharks (inferred grouping)",390,"An informal grouping for early shark-like elasmobranch branches. These fossils are not arranged as a ladder of direct ancestors.",{"i":1}],["a_sel","a_shark","Shark lineage (Selachii; inferred)",220,"The shark branch within Elasmobranchii. Fossil sharks shown below are sampled side branches, not a sequence of proven direct ancestors.",{"i":1}],["a_bato","a_shark","Batoid lineage: rays and skates (inferred)",180,"The ray-and-skate branch of Elasmobranchii. Spathobatis is an extinct batoid relative, not a demonstrated ancestor of living rays.",{"i":1}],["a_lamn","a_sel","Lamniform shark radiation (inferred)",150,"A broad grouping for lamniform sharks, including several extinct and living branches. Cretalamna, Otodus megalodon and the great white shark are not presented as a direct ancestor-to-descendant sequence.",{"i":1}],["a_stemray","a_ray","Early ray-finned fish grade (inferred grouping)",410,"Early actinopterygian fossils are represented as side branches. Cheirolepis, Moythomasia and Palaeoniscum are not assumed to be direct ancestors of living ray-finned fishes.",{"i":1}],["a_neop","a_ray","Neopterygian ray-finned fishes (inferred)",260,"A broad branch of more derived ray-finned fishes. Sturgeons and the lineages leading to teleosts are separate branches within Actinopterygii.",{"i":1}],["a_dip","a_lobe","Lungfish lineage (Dipnomorpha; inferred)",415,"The lungfish branch of Sarcopterygii. Dipnorhynchus and Gnathorhiza are fossil relatives, not a proven ancestor sequence leading to living lungfish.",{"i":1}],["a_coel","a_lobe","Coelacanth lineage (Actinistia; inferred)",400,"The coelacanth branch of Sarcopterygii. Diplocercides and Mawsonia are extinct relatives; neither is a demonstrated direct ancestor of Latimeria.",{"i":1}],["a_elpi","a_tmo","Elpistostegalian stem-tetrapod relatives (inferred)",390,"Panderichthys, Elpistostege and Tiktaalik are close stem-tetrapod relatives. Their order is not a proven direct ancestor chain.",{"i":1}],["a_tetstem","a_tmo","Early tetrapod-grade fossils near the crown-group origin (inferred grouping)",390,"These fossils document early limbed-vertebrate diversity. Some are confidently on the tetrapod stem, while the positions of others near the origin of crown Tetrapoda vary among analyses; this grouping deliberately avoids forcing a single precise branching order.",{"i":1}],["a_temno","a_earlytet","Temnospondyl-grade tetrapods (inferred grouping)",310,"Eryops, Mastodonsaurus and Koolasuchus are temnospondyls. Their relationship to the ancestry of living amphibians remains debated; they are not arranged as direct ancestors.",{"i":1}],["a_lepo","a_earlytet","Lepospondyl-grade tetrapods (inferred grouping)",310,"Microbrachis and Diplocaulus are lepospondyls. Their exact position relative to living amphibians is debated, so this grouping does not imply that they are direct ancestors of modern amphibians.",{"i":1}],["a_lisstem","a_earlytet","Stem lissamphibian relatives (inferred grouping)",300,"Extinct taxa near the ancestry of living amphibians are shown outside crown Lissamphibia. The exact placement of some forms is disputed.",{"i":1}],["a_batrach","a_lis","Batrachia: frogs + salamanders (inferred)",250,"The living frog and salamander lineages are generally recovered as sister groups (Batrachia), with caecilians branching earlier within Lissamphibia.",{"i":1}],["a_bsyn","a_syn","Non-therapsid early synapsid branches (inferred grouping)",300,"Early synapsids such as Ophiacodon, Edaphosaurus, Sphenacodon, Dimetrodon and Casea represent distinct branches, not a linear ancestor sequence.",{"i":1}],["a_dicyn","a_the","Dicynodont synapsids (inferred grouping)",255,"Dicynodonts form a diverse therapsid branch. Lystrosaurus, Kannemeyeria and Placerias are separate members of this lineage, not successive direct ancestors.",{"i":1}],["a_mono","a_mam","Crown Monotremata: platypus and echidna lineage (inferred)",120,"Living monotremes (platypuses and echidnas) form the surviving crown monotreme lineage. Teinolophos is kept separately as a monotreme-stem fossil because its exact placement is debated.",{"i":1}],["a_euther","a_theria","Eutherian lineage (inferred)",160,"Juramaia and Eomaia are early eutherian relatives. They predate the crown placental radiation and are not demonstrated direct ancestors of living placentals.",{"i":1}],["a_primstem","a_plac","Early primate-related stem fossils (informal grouping)",70,"This display grouping contains early primate-related fossils near the origin of crown Primates. Purgatorius and Plesiadapis are plesiadapiforms whose exact positions relative to crown Primates remain debated; neither is treated as a proven direct ancestor.",{"i":1}],["a_homin","a_homc","Hominin lineage after the human–chimpanzee split (inferred)",8,"A branching group of fossil hominins. Sahelanthropus, Orrorin, Ardipithecus and Australopithecus are not arranged as proven direct ancestors; their positions are debated.",{"i":1}],["a_pararep","a_sau","Parareptilia and related early sauropsid branches (inferred grouping)",300,"Mesosaurus, pareiasaurs and procolophonids are early sauropsid branches traditionally grouped among parareptiles. Their precise interrelationships vary among analyses.",{"i":1}],["a_rhyn","a_lep","Rhynchocephalia (tuatara lineage; inferred)",210,"Gephyrosaurus is an early rhynchocephalian relative. Living tuatara are the sole surviving rhynchocephalian lineage; Gephyrosaurus is not a proven direct ancestor.",{"i":1}],["a_squam","a_lep","Squamata (lizards, snakes and mosasauroids; inferred)",160,"Squamata includes lizards, snakes and mosasauroids. The fossils shown are side branches within the squamate radiation, not a linear ancestor sequence.",{"i":1}],["a_snake","a_squam","Snake lineage (Serpentes; inferred)",100,"Najash is an early snake with retained hindlimbs; Titanoboa is a giant extinct snake. Neither is presented as a direct ancestor of living snakes.",{"i":1}],["a_mos","a_squam","Mosasauroidea (inferred)",100,"Aigialosaurus and the mosasaurids Tylosaurus and Mosasaurus are extinct marine squamates. They are related branches, not successive ancestors.",{"i":1}],["a_plesio","a_spt","Plesiosauria (inferred)",220,"Plesiosaurs include long-necked plesiosauroids and short-necked, large-headed pliosaurids. Plesiosaurus, Liopleurodon, Kronosaurus and Elasmosaurus are distinct branches.",{"i":1}],["a_crocodylo","a_croc","Crocodylomorpha (inferred)",220,"This branch includes early crocodylomorphs and later crocodyliforms. Terrestrisuchus, Protosuchus, Sarcosuchus, Deinosuchus and living crocodylians are separate branches, not a direct ancestor chain.",{"i":1}],["a_saurisch","a_dino","Saurischia (inferred)",235,"Saurischia includes theropods and sauropodomorphs. Eoraptor and Herrerasaurus are early saurischian dinosaurs, not successive ancestors.",{"i":1}],["a_sauropodomorph","a_saurisch","Sauropodomorpha (inferred)",230,"The sauropodomorph lineage includes early forms such as Plateosaurus and the later sauropods. Plateosaurus is not a direct ancestor of every sauropod.",{"i":1}],["a_neorn","a_bird","Neornithes: crown birds (inferred)",70,"Crown birds are the last common ancestor of living birds and all its descendants. The stem-avialan fossils above this node are not members of the crown group. The exact placement of Vegavis and some early crown birds remains debated.",{"i":1}],["a_dinoform","a_avem","Dinosauromorpha (inferred)",240,"Dinosauromorphs include Marasuchus and silesaurids such as Silesaurus, as well as Dinosauria. Their exact position relative to the dinosaur origin has been debated.",{"i":1}],["a_equ","a_per","Equid lineage (inferred)",55,"The horse lineage is shown as a set of fossil side branches and living equids. Hyracotherium, Mesohippus and Merychippus document changes through time but are not claimed to be direct ancestors of modern horses.",{"i":1}],["a_prob","a_afr","Proboscidea: elephant lineage (inferred)",55,"The proboscidean branch includes Moeritherium, Gomphotherium, woolly mammoths and living elephants. These fossils represent separate branches and are not arranged as a proven direct ancestor sequence.",{"i":1}],["a_sir","a_afr","Sirenia: sea-cow lineage (inferred)",55,"The sirenian branch includes Pezosiren, Steller's sea cow and living manatees and dugongs. These are separate branches within Sirenia, not a direct ancestor chain.",{"i":1}],["a_feli","a_carn","Feliform carnivorans (inferred)",35,"Feliform carnivorans include the lineage of cats and their extinct relatives. Proailurus, Smilodon and living big cats are separate branches, not a direct ancestor sequence.",{"i":1}],["a_cani","a_carn","Caniform carnivorans (inferred)",40,"Caniform carnivorans include dogs and their extinct relatives. Hesperocyon, dire wolves and living wolves/dogs are separate branches, not a direct ancestor sequence.",{"i":1}],["a_uncjaw","vanc","Early jawless vertebrates of uncertain placement (inferred grouping)",515,"Some early vertebrate fossils, including conodonts and anaspids, have disputed positions. They are shown here as unresolved branches rather than forced into a settled jawless or jawed lineage.",{"i":1}],["a_crown_sau","a_sau","Crown Sauropsida (inferred)",320,"The crown sauropsid lineage includes turtles, lepidosaurs, archosaurs and all descendants of their last common ancestor. Early sauropsid fossils are included cautiously according to their best-supported placements.",{"i":1}],["a_chondro","a_ray","Chondrostean lineage (sturgeons and paddlefish relatives; inferred)",390,"Living sturgeons represent a distinct early-diverging actinopterygian branch, not descendants of Palaeoniscum.",{"i":1}],["a_pachy","a_neop","Pachycormiforms (stem teleost relatives; inferred)",170,"Leedsichthys was a giant pachycormiform, a stem-teleost relative. It was not a descendant of Dapedium and is not placed as an ancestor of modern teleosts.",{"i":1}],["a_carn","a_car","Crown Carnivora (inferred)",45,"Crown Carnivora includes feliforms and caniforms. Miacis is shown outside this crown grouping as an early carnivoramorph relative; the fossil branches are not a direct ancestor sequence.",{"i":1}],["a_crownape","a_ape","Crown Hominoidea (inferred)",20,"The crown ape group includes the last common ancestor of living apes and all its descendants. Humans, chimpanzees and bonobos are nested within this group; other living apes are represented separately.",{"i":1}],["a_crowncet","a_cet","Crown Cetacea (inferred)",30,"The crown whale-and-dolphin group is distinguished from earlier stem cetaceans. Aetiocetus is an early baleen-whale relative; its exact position near the crown radiation is informed by anatomy but does not make it a direct ancestor of living whales.",{"i":1}],["a_metat","a_theria","Metatheria total group: marsupial-line mammals and stem relatives (inferred)",150,"Metatheria includes marsupials and extinct stem relatives. Sinodelphys, Pucadelphys and Djarthia are early metatherian fossils; their exact positions relative to crown Marsupialia vary among analyses.",{"i":1}],["a_monostem","a_mmf","Monotreme-stem mammals (inferred grouping)",150,"Teinolophos is an Early Cretaceous monotreme or monotreme-stem mammal. Its precise position relative to crown Mammalia and crown Monotremata is debated, so it is kept outside the crown monotreme node here.",{"i":1}],["a_bat","a_plac","Chiroptera: bat lineage (inferred)",60,"Onychonycteris is an early bat relative. Living bats represent the surviving chiropteran radiation; the fossil is not assumed to be a direct ancestor of modern bats.",{"i":1}],["a_earlytet","a_tmo","Early tetrapod-grade branches near the crown origin (informal grouping)",350,"Temnospondyls, lepospondyls and several early amphibian-like fossils have competing placements around the origin of crown Tetrapoda and Lissamphibia. They are grouped here for display but deliberately kept outside the crown-Tetrapoda node to avoid asserting a disputed position.",{"i":1}]];
+/* ===================== Vertebrate evolution ===================== */
+var EVN = {}, EVKIDS = {}, EVLIST = [], EVROOT = null, EVPATH = [], EVPT = null, EVIMG = {}, EVLOCK = false;
+var EVSTACK = [], EVROAD = {}, EVROADN = 0, EVROADON = true, EVINFRAME = false;
+(function(){
+  EV_DATA.forEach(function(r){
+    var o = r[5] || {};
+    var n = { id:r[0], p:r[1], name:r[2], age:r[3], note:r[4], bp:o.b || null, loc:o.l || null,
+              x:(o.x === undefined ? null : o.x), xc:o.xc || "", xl:o.xl || "", live:!!o.v, side:!!o.s, inf:!!o.i, al:o.al || "" };
+    EVN[n.id] = n; EVLIST.push(n);
+  });
+  EVLIST.forEach(function(n){ if (n.p){ (EVKIDS[n.p] = EVKIDS[n.p] || []).push(n.id); } else EVROOT = n.id; });
+  Object.keys(EVKIDS).forEach(function(k){
+    EVKIDS[k].sort(function(a, b){ return EVN[b].age - EVN[a].age; });
+  });
+  (function inh(id, bp){
+    var n = EVN[id]; n.newbp = !!n.bp && n.bp !== bp; n.bpk = n.bp || bp;
+    (EVKIDS[id] || []).forEach(function(c){ inh(c, n.bpk); });
+  })(EVROOT, null);
+})();
+
+(function(){
+  var ch = []; var id = "sapi";
+  while (id){ ch.unshift(id); id = EVN[id].p; }
+  ch.forEach(function(x, i){ EVROAD[x] = i; });
+  EVROADN = ch.length;
+  try { if (localStorage.getItem("ev_road") === "0") EVROADON = false; } catch (e) {}
+  try { EVINFRAME = window.parent !== window; } catch (e) { EVINFRAME = false; }
+})();
+
+function evE(s){ return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function evT(n){ return Math.max(0, Math.min(540, Math.round(n.age))); }
+function evFmt(a){
+  if (a >= 10) return "about " + Math.round(a) + " million years ago";
+  if (a >= 1) return "about " + (Math.round(a * 10) / 10) + " million years ago";
+  var y = a * 1e6, r = y >= 100000 ? 10000 : (y >= 10000 ? 1000 : 100);
+  y = Math.round(y / r) * r;
+  return "about " + y.toLocaleString("en-US") + " years ago";
+}
+function evAgeTxt(n){ return n.al ? n.al : (n.inf ? evFmt(n.age) + " or earlier" : evFmt(n.age)); }
+function evShort(n){
+  if (n.al) return "recent";
+  if (n.age >= 1) return (Math.round(n.age * 10) / 10) + " Ma";
+  return (Math.round(n.age * 1e6 / 1000) * 1000).toLocaleString("en-US") + " yrs";
+}
+function evXTxt(n){ return n.xl ? n.xl : evFmt(n.x); }
+function evChain(id){ var a = []; while (id){ a.unshift(id); id = EVN[id].p; } return a; }
+
+function evBtn(n, i){
+  var t = n.inf ? "inf" : (n.x !== null ? "ex" : (n.live ? "lv" : (n.side ? "sd" : "go")));
+  var tag = t === "inf" ? "🧬" : (t === "ex" ? "☠" : (t === "lv" ? "✅" : (t === "sd" ? "◦" : "➜")));
+  var hu = EVROADON && EVROAD[n.id] !== undefined;
+  return '<button class="ev-b ' + t + (hu ? ' hu' : '') + '" style="--i:' + i + '" data-id="' + n.id + '"' +
+    ' onpointerdown="this.classList.add(\'down\')" onpointerup="this.classList.remove(\'down\')"' +
+    ' onpointerleave="this.classList.remove(\'down\')" onpointercancel="this.classList.remove(\'down\')"' +
+    ' onclick="evPress(this)"><span class="ev-bt">' + tag + '</span>' + (hu ? '<span class="ev-star">★ road to humans</span>' : '') + (evNoteGet(n.id) ? '<span class="ev-nt">📝</span>' : '') + '<b>' + evE(n.name) + '</b><small>' + evE(evShort(n)) + '</small></button>';
+}
+
+function evTimeline(){
+  var h = '<div class="ev-tl"><i class="line"></i><span style="left:0">540 Ma</span><span style="right:0">today</span>';
+  EVPATH.forEach(function(id, k){
+    var n = EVN[id], left = Math.max(1.5, Math.min(98.5, (1 - Math.min(540, n.age) / 540) * 100));
+    h += '<i class="d' + (k === EVPATH.length - 1 ? ' cur' : '') + '" style="left:' + left.toFixed(1) + '%"></i>';
+  });
+  return h + '</div>';
+}
+
+function evHTML(n){
+  var bp = EV_BP[n.bpk] || ["", ""], h = "";
+  var kids = (EVKIDS[n.id] || []).slice().sort(function(a, b){ return (EVROADON && EVROAD[b] !== undefined ? 1 : 0) - (EVROADON && EVROAD[a] !== undefined ? 1 : 0); });
+  h += '<div class="ev-top"><b>🦴 Vertebrate evolution</b><span><button onclick="evBack()">◀ Back</button> <button onclick="evRoadToggle()">' + (EVROADON ? '★ Road: on' : '★ Road: off') + '</button> <button onclick="evRestart()">↺ Start</button> <button onclick="evToggle()">✕</button></span></div>';
+  h += evTimeline();
+  h += '<div class="ev-path">' + EVPATH.map(function(id){ return '<button class="ev-chip' + (EVROADON && EVROAD[id] !== undefined ? ' hu' : '') + '" onclick="evGo(\'' + id + '\')">' + evE(EVN[id].name) + '</button>'; }).join("") + '</div>';
+  h += '<div class="ev-card" id="evcard" data-id="' + n.id + '">';
+  h += '<div class="ev-ph" id="evph"><span>' + (n.inf ? '🧬' : '🦴') + '</span><small>' + (n.inf ? 'Inferred ancestor: you can add a reconstruction picture' : 'No photo yet') + '</small></div>';
+  h += '<div class="ev-phb"><button class="ev-chip" onclick="evAddPhoto(\'' + n.id + '\')">📷 Add or change my photo</button><button class="ev-chip" id="evrm" style="display:none" onclick="evDelPhoto(\'' + n.id + '\')">🗑 Remove</button></div>';
+  h += '<h3>' + evE(n.name) + '</h3>';
+  h += '<div class="ev-age">' + evE(evAgeTxt(n)) + ' · ' + evE(periodFor(n.al ? 0 : evT(n)).n) + '</div>';
+  h += n.inf ? '<div class="ev-inf">🧬 <b>Inferred ancestor</b> · no known fossil. Scientists work out that it existed from living and fossil relatives.</div>'
+             : '<div class="ev-how">🔎 This is the age of the fossil, not the start of its family line. A fossil like this is a <b>relative</b> that shows the stage. One fossil can rarely be proven to be a direct ancestor.</div>';
+  if (EVROADON){
+    if (EVROAD[n.id] !== undefined){
+      var si = EVROAD[n.id];
+      h += n.id === "sapi" ? '<div class="ev-road">🎉 You reached <b>Homo sapiens</b>. That is you.</div>'
+        : '<div class="ev-road">★ On the line of inferred ancestors that leads to <b>Homo sapiens</b> · step ' + (si + 1) + ' of ' + EVROADN + ' · ' + (EVROADN - 1 - si) + ' more to go. Follow the ★ button. Fossil animals branch off beside this line as relatives; none is claimed to be the direct ancestor.</div>';
+    } else {
+      var a = n.p; while (a && EVROAD[a] === undefined) a = EVN[a].p;
+      h += '<div class="ev-road off">↩ This branch does not lead to humans. <button class="ev-chip" onclick="evGo(\'' + a + '\')">Back to the road at ' + evE(EVN[a].name) + '</button></div>';
+    }
+  }
+  if (n.newbp && (n.inf || EVROAD[n.id] !== undefined)) h += '<div class="ev-new">✨ New body plan appears</div>';
+  h += '<div class="ev-bp"><b>🧬 ' + evE(bp[0]) + '</b><p>' + evE(bp[1]) + '</p><div class="ev-bph" id="evbph"></div><div class="ev-phb"><button class="ev-chip" onclick="evAddPhoto(\'bp-' + n.bpk + '\')">📷 Body plan picture</button><button class="ev-chip" id="evrmb" style="display:none" onclick="evDelPhoto(\'bp-' + n.bpk + '\')">🗑 Remove</button></div></div>';
+  h += '<p class="ev-note">' + evE(n.note) + '</p>';
+  h += '<div class="ev-mynote"><label for="evmn">📝 My note</label><textarea id="evmn" rows="3" placeholder="Write your own note about ' + evE(n.name) + '…" onblur="evNoteFlush()" oninput="evNoteInput(\'' + n.id + '\', this)">' + evE(evNoteGet(n.id)) + '</textarea><div class="ev-ns" id="evns"></div>' + (EVINFRAME ? '<button class="ev-chip" onclick="evPost(\'drive\')">☁ Back up all my notes to Google Drive</button>' : '<div class="ev-ns">Notes are saved on this phone. To back them up to Google Drive, open Deep Time → Save my progress.</div>') + '</div>';
+  if (n.x !== null){
+    h += '<div class="ev-ext" id="evext"><div>☠ <b>Extinct</b> · <span class="ev-xt">' + evE(evXTxt(n)) + '</span></div>' +
+         '<div class="ev-xc">' + evE(n.xc) + '</div>' +
+         '<button class="ev-die" onclick="evDie(\'' + n.id + '\')">☠ Show the extinction</button></div>';
+  } else if (n.live){
+    h += '<div class="ev-live">✅ Living today. This line reached the present.</div>';
+  } else if (n.side){
+    h += '<div class="ev-side">◦ <b>Fossil relative.</b> It shows a stage of the family tree and sits beside the line of ancestors. It is not claimed to be the ancestor of anything shown here.</div>';
+  }
+  h += '</div>';
+  if (kids.length){
+    h += '<div class="ev-nh">Next stage · tap one' + (EVROADON ? ' · ★ marks the line that leads to humans' : '') + '</div><div class="ev-grid">' +
+         kids.map(function(id, i){ return evBtn(EVN[id], i); }).join("") + '</div>';
+  } else {
+    var par = n.p ? EVN[n.p] : null;
+    var alts = par ? (EVKIDS[par.id] || []).filter(function(id){ return id !== n.id; }) : [];
+    h += '<div class="ev-nh">' + (n.live ? 'You reached today. ' : 'This branch ends here. ') + (alts.length ? 'Try another branch from ' + evE(par.name) + ':' : '') + '</div>';
+    if (alts.length) h += '<div class="ev-grid">' + alts.map(function(id, i){ return evBtn(EVN[id], i); }).join("") + '</div>';
+    h += '<div class="ev-nh"><button class="ev-chip" onclick="evRestart()">↺ Start again from the Cambrian</button></div>';
+  }
+  h += '<p class="ev-foot">How to read this tree: <b>🧬 dashed buttons</b> are inferred common ancestors (no fossil known); they form the branching family tree. Every other button is a fossil animal or a living group, shown as a <b>relative</b> beside the family line, never as a proven direct ancestor. Real evolution branched far more, some links are debated, and ages are approximate. Haikouichthys and Myllokunmingia, for example, are early vertebrate candidates, not the ancestors of later vertebrates.</p>';
+  return h;
+}
+
+function evImg(id, cb){
+  if (EVIMG[id] !== undefined){ if (EVIMG[id]) cb(EVIMG[id]); return; }
+  var ex = [".jpg", ".png"], k = 0;
+  (function t(){
+    if (k >= ex.length){ EVIMG[id] = ""; return; }
+    var u = "img/" + id + ex[k++], im = new Image();
+    im.onload = function(){ EVIMG[id] = u; cb(u); };
+    im.onerror = t;
+    im.src = u;
+  })();
+}
+
+function evCap(n){
+  var c = document.getElementById("evcap");
+  if (!c) return;
+  c.textContent = n.name + " · " + evShort(n) + " · " + periodFor(n.al ? 0 : evT(n)).n;
+  c.style.display = "block";
+}
+
+function evMoveMap(n){
+  playing = false; document.getElementById("play").textContent = "▶";
+  slider.value = evT(n); onSlide(); evPlace(n);
+}
+
+/* ---- your own photos: picked from the phone's gallery and kept inside the app ---- */
+var PHURL = {};
+function phOpen(){
+  return new Promise(function(res, rej){
+    var r = indexedDB.open("me_photos");
+    r.onupgradeneeded = function(){ if (!r.result.objectStoreNames.contains("p")) r.result.createObjectStore("p", { keyPath:"id" }); };
+    r.onerror = function(){ rej(r.error); };
+    r.onsuccess = function(){
+      var d = r.result; d.onversionchange = function(){ d.close(); };
+      if (d.objectStoreNames.contains("p")){ res(d); return; }
+      var nv = d.version + 1; d.close();
+      var r2 = indexedDB.open("me_photos", nv);
+      r2.onupgradeneeded = function(){ if (!r2.result.objectStoreNames.contains("p")) r2.result.createObjectStore("p", { keyPath:"id" }); };
+      r2.onsuccess = function(){ res(r2.result); };
+      r2.onerror = function(){ rej(r2.error); };
+    };
+  });
+}
+function phDo(mode, fn){
+  return phOpen().then(function(d){
+    return new Promise(function(res, rej){
+      var cl = function(){ try { d.close(); } catch (e) {} };
+      try {
+        var t = d.transaction("p", mode), q = fn(t.objectStore("p"));
+        t.oncomplete = function(){ cl(); res(q && q.result); };
+        t.onerror = t.onabort = function(){ cl(); rej(t.error); };
+      } catch (e) { cl(); rej(e); }
+    });
+  });
+}
+function phGet(id){ return phDo("readonly", function(o){ return o.get(id); }).then(function(r){ return (r && r.blob) || null; }).catch(function(){ return null; }); }
+function phPut(id, blob){ return phDo("readwrite", function(o){ o.put({ id:id, blob:blob }); }); }
+function phDel(id){ return phDo("readwrite", function(o){ o.delete(id); }); }
+function phUrl(id){
+  if (PHURL[id] !== undefined) return Promise.resolve(PHURL[id]);
+  return phGet(id).then(function(b){ PHURL[id] = b ? URL.createObjectURL(b) : ""; return PHURL[id]; });
+}
+function phForget(id){ try { if (PHURL[id]) URL.revokeObjectURL(PHURL[id]); } catch (e) {} delete PHURL[id]; }
+function phResize(file){   // make big phone photos small (about 100 KB) so they load fast and use little space
+  return new Promise(function(res, rej){
+    var url = URL.createObjectURL(file), im = new Image();
+    im.onload = function(){
+      var k = Math.min(1, 1000 / Math.max(im.width, im.height)), w = Math.round(im.width * k), h = Math.round(im.height * k);
+      var c = document.createElement("canvas"); c.width = w; c.height = h;
+      c.getContext("2d").drawImage(im, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      c.toBlob(function(b){ if (b) res(b); else rej(new Error("the picture could not be shrunk")); }, "image/jpeg", 0.82);
+    };
+    im.onerror = function(){ URL.revokeObjectURL(url); rej(new Error("this phone cannot open that file as a picture")); };
+    im.src = url;
+  });
+}
+function evAddPhoto(id){
+  var i = document.createElement("input"); i.type = "file"; i.accept = "image/*";
+  i.onchange = function(){
+    var f = i.files && i.files[0]; if (!f) return;
+    phResize(f).then(function(b){ return phPut(id, b); })
+      .then(function(){ phForget(id); if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); evShow(false); })
+      .catch(function(e){ alert("The picture could not be saved: " + ((e && (e.name ? e.name + " " : "") + (e.message || "")) || e)); });
+  };
+  i.click();
+}
+function evDelPhoto(id){
+  if (!confirm("Remove your picture?")) return;
+  phDel(id).then(function(){ phForget(id); evShow(false); }).catch(function(){});
+}
+
+/* ---- my own notes (kept on this phone) ---- */
+var EVNOTES = null, EVNPEND = null, EVNTIMER = 0;
+function evSetPic(el, u){ el.innerHTML = '<img alt="" src="' + String(u).replace(/"/g, "&quot;") + '">'; }
+function evNotesLoad(){
+  if (EVNOTES) return EVNOTES;
+  try { EVNOTES = JSON.parse(localStorage.getItem("ev_notes") || "{}") || {}; } catch (e) { EVNOTES = {}; }
+  return EVNOTES;
+}
+function evNoteGet(id){ return evNotesLoad()[id] || ""; }
+function evNoteFlush(){
+  clearTimeout(EVNTIMER);
+  if (!EVNPEND) return;
+  var p = EVNPEND; EVNPEND = null;
+  var N = evNotesLoad(), good = true;
+  if (p.v.trim()) N[p.id] = p.v; else delete N[p.id];
+  try { localStorage.setItem("ev_notes", JSON.stringify(N)); } catch (e) { good = false; alert("Your note could not be saved because the browser storage is full."); }
+  var st = document.getElementById("evns"); if (st) st.textContent = good ? "Saved ✓" : "Not saved";
+}
+function evNoteInput(id, el){
+  EVNPEND = { id:id, v:el.value };
+  var st = document.getElementById("evns"); if (st) st.textContent = "…";
+  clearTimeout(EVNTIMER); EVNTIMER = setTimeout(evNoteFlush, 600);
+}
+window.addEventListener("pagehide", evNoteFlush);
+document.addEventListener("visibilitychange", function(){ if (document.hidden) evNoteFlush(); });
+
+function evShow(move){
+  evNoteFlush();
+  var n = EVN[EVPATH[EVPATH.length - 1]], el = document.getElementById("evo");
+  el.innerHTML = evHTML(n);
+  var p = el.querySelector(".ev-path"); if (p) p.scrollLeft = p.scrollWidth;
+  phUrl(n.id).then(function(u){
+    var ph = document.getElementById("evph");
+    if (!ph || !ph.parentNode || ph.parentNode.getAttribute("data-id") !== n.id) return;
+    if (u){ evSetPic(ph, u); ph.classList.add("has"); var rm = document.getElementById("evrm"); if (rm) rm.style.display = "inline-block"; }
+    else evImg(n.id, function(u2){ var ph2 = document.getElementById("evph"); if (ph2 && ph2.parentNode && ph2.parentNode.getAttribute("data-id") === n.id){ evSetPic(ph2, u2); ph2.classList.add("has"); } });
+  });
+  if (n.bpk) phUrl("bp-" + n.bpk).then(function(u){
+    var b = document.getElementById("evbph");
+    if (!b) return;
+    if (u){ evSetPic(b, u); b.style.display = "block"; var rb = document.getElementById("evrmb"); if (rb) rb.style.display = "inline-block"; }
+    else evImg("bp-" + n.bpk, function(u2){ var b2 = document.getElementById("evbph"); if (b2){ evSetPic(b2, u2); b2.style.display = "block"; } });
+  });
+  Array.prototype.forEach.call(el.querySelectorAll(".ev-b"), function(b){
+    var id = b.getAttribute("data-id");
+    var paint = function(u){ b.style.backgroundImage = "linear-gradient(rgba(10,20,40,.55),rgba(10,20,40,.82)),url('" + u + "')"; };
+    phUrl(id).then(function(u){ if (u) paint(u); else evImg(id, paint); });
+  });
+  evCap(n);
+  if (move) evMoveMap(n);
+}
+
+/* ---- the phone's Back button: one animal at a time ---- */
+function evPost(op){ try { window.parent.postMessage({ me:"ev", op:op }, location.origin); } catch (e) {} }
+function evHistPush(){
+  if (EVINFRAME) evPost("push");
+  else { try { history.pushState({ ev:EVSTACK.length }, ""); } catch (e) {} }
+}
+function evClosePanel(){
+  var el = document.getElementById("evo"), btn = document.getElementById("evbtn");
+  el.style.display = "none"; document.body.classList.remove("evon");
+  btn.firstChild.textContent = "🦴 Vertebrate evolution";
+  var c = document.getElementById("evcap"); if (c) c.style.display = "none";
+  EVPT = null; if (last.coast) draw(last.coast, last.pt);
+}
+function evUndo(){            // back to the animal you looked at before, or close the panel
+  EVSTACK.pop();
+  if (EVSTACK.length){ EVPATH = evChain(EVSTACK[EVSTACK.length - 1]); EVLOCK = false; evShow(true); }
+  else evClosePanel();
+}
+function evGo(id){
+  if (!EVN[id]) return;
+  EVLOCK = false; EVPATH = evChain(id);
+  if (EVSTACK[EVSTACK.length - 1] !== id){ EVSTACK.push(id); evHistPush(); }
+  evShow(true);
+}
+function evBack(){            // the ◀ Back button inside the panel
+  if (EVSTACK.length < 2) return;
+  if (EVINFRAME){ evUndo(); evPost("pop"); }
+  else { try { history.back(); } catch (e) { evUndo(); } }
+}
+function evRestart(){ evGo(EVROOT); }
+function evRoadToggle(){
+  EVROADON = !EVROADON;
+  try { localStorage.setItem("ev_road", EVROADON ? "1" : "0"); } catch (e) {}
+  if (EVPATH.length) evShow(false);
+}
+window.addEventListener("message", function(e){
+  if (!EVINFRAME || e.origin !== location.origin || e.source !== window.parent) return;
+  if (e.data && e.data.me === "back" && EVSTACK.length) evUndo();
+});
+window.addEventListener("popstate", function(e){
+  if (EVINFRAME) return;
+  var target = (e.state && e.state.ev) ? e.state.ev : 0;
+  if (!EVSTACK.length) return;
+  while (EVSTACK.length > target) EVSTACK.pop();
+  if (!EVSTACK.length) evClosePanel();
+  else { EVPATH = evChain(EVSTACK[EVSTACK.length - 1]); EVLOCK = false; evShow(true); }
+});
+if (EVINFRAME) evPost("reset");
+function evPress(btn){
+  if (EVLOCK) return; EVLOCK = true;
+  btn.classList.remove("down"); btn.classList.add("pressed");
+  var id = btn.getAttribute("data-id");
+  setTimeout(function(){ evGo(id); }, 240);
+}
+
+function evDie(id){
+  var n = EVN[id], card = document.getElementById("evcard");
+  if (!n || n.x === null || !card || card.classList.contains("dead")) return;
+  var b = card.querySelector(".ev-die"); if (b) b.classList.add("pressed");
+  setTimeout(function(){
+    card.classList.add("dead");
+    var xt = card.querySelector(".ev-xt"); if (xt) xt.textContent = "Died out " + evXTxt(n);
+    var mw = document.getElementById("mapwrap"); mw.classList.remove("flash"); void mw.offsetWidth; mw.classList.add("flash");
+    var t = Math.max(0, Math.min(540, Math.round(n.x)));
+    playing = false; slider.value = t; onSlide(); EVPT = null;
+    var c = document.getElementById("evcap"); if (c) c.textContent = "☠ " + n.name + " · extinct " + evXTxt(n);
+  }, 260);
+}
+
+function evToggle(){
+  var el = document.getElementById("evo"), btn = document.getElementById("evbtn"), on = el.style.display !== "none";
+  if (on){                    // closing it yourself: take away all the Back-button steps too
+    var n = EVSTACK.length; EVSTACK = [];
+    evClosePanel();
+    if (n){ if (EVINFRAME) evPost("clear"); else { try { history.go(-n); } catch (e) {} } }
+    return;
+  }
+  el.style.display = "block"; document.body.classList.add("evon");
+  btn.firstChild.textContent = "✕ Close vertebrate evolution";
+  if (!EVPATH.length) EVPATH = [EVROOT];
+  EVSTACK = [EVPATH[EVPATH.length - 1]]; evHistPush();
+  evShow(true);
+  try { el.scrollIntoView({ behavior:"smooth", block:"start" }); } catch (e) {}
+}
+
+/* where did it live? The fossil site, moved back to its old position by the plate model */
+function fetchPointAt(lon, lat, t){
+  var u = BASE + "/reconstruct/reconstruct_points/?lons=" + lon + "&lats=" + lat + "&time=" + t + "&model=" + MODEL;
+  return getJSON(u).then(function(j){ return firstPoint(j); });
+}
+function evPlace(n){
+  EVPT = null;
+  if (last.coast) draw(last.coast, last.pt);
+  if (!n.loc) return;
+  var t = evT(n), key = "ev/" + n.id;
+  var get = (t === 0) ? Promise.resolve([n.loc[1], n.loc[0]]) :
+    readData(key).then(function(d){
+      if (d && d.p && d.t === t) return d.p;
+      return fetchPointAt(n.loc[1], n.loc[0], t).then(function(p){ if (p) saveData(key, { p:p, t:t }); return p; });
+    });
+  get.then(function(p){
+    if (!p || EVPATH[EVPATH.length - 1] !== n.id) return;
+    EVPT = { p:p, n:n.name, t:t };
+    if (last.t === t && last.coast) draw(last.coast, last.pt);
+  }).catch(function(){});
+}
+function evPrefetch(){
+  var list = EVLIST.filter(function(n){ return n.loc; }), i = 0, el = document.getElementById("dlstat");
+  BUSY = true;
+  function nx(){
+    if (i >= list.length){ BUSY = false; updateOfflineLabel(); return; }
+    var n = list[i++], t = evT(n);
+    el.textContent = "Saving fossil sites " + i + " of " + list.length + "… keep this page open";
+    readData("ev/" + n.id).then(function(d){
+      if (d && d.p && d.t === t) return;
+      if (t === 0) return saveData("ev/" + n.id, { p:[n.loc[1], n.loc[0]], t:0 });
+      return fetchPointAt(n.loc[1], n.loc[0], t).then(function(p){ if (p) return saveData("ev/" + n.id, { p:p, t:t }); });
+    }).catch(function(){}).then(nx);
+  }
+  nx();
+}
+if (/[?&]evo=1/.test(location.search)) setTimeout(function(){ evToggle(); }, 700);
+
+var dlParam = /[?&]dl=1/.test(location.search);
+try { WAS_FULL = +localStorage.getItem("me_full") || 0; } catch (e) {}
+try {
+  if (navigator.storage && navigator.storage.persist){
+    navigator.storage.persist().then(function(g){ PERS = g; updateOfflineLabel(); }).catch(function(){});
+  }
+} catch (e) {}
+
+sizeCanvas();
+showInfo(startAge);
+refreshSaved().then(function(){
+  render(startAge);
+  var n = Object.keys(saved).length, total = allTimes().length, cell = false;
+  try { cell = !!(navigator.connection && navigator.connection.type === "cellular"); } catch (e) {}
+  if (dlParam && navigator.onLine !== false) setTimeout(downloadAll, 800);
+  else if (WAS_FULL && n < total - 2 && navigator.onLine !== false && !cell) setTimeout(downloadAll, 2500); // quietly repair what the phone cleared
+});
+</script>
+</body>
+</html>
